@@ -7,6 +7,7 @@ import { startSession, readSession, revokeSession } from './auth-store.mjs';
 import { getPublished, getWorking, listRevisions, saveDraft, submitWorking, approveWorking, rejectWorking, ContentError } from './content-store.mjs';
 import { listMedia, openMediaPreview, uploadMedia } from './media-store.mjs';
 import { mediaKeys, stagePreview } from './stage-preview.mjs';
+import { verifyStageManifest } from './stage-manifest.mjs';
 import { createPreviewHandler } from '../scripts/servir-vista-previa.mjs';
 
 const COOKIE = '__Host-cnm_session';
@@ -71,7 +72,11 @@ export function createAdminHandler({ pool, origin, csrfSecret, mfaKey, mediaRoot
   const preparing = new Map();
   async function preparePreview(working) {
     const destination = path.join(previewRoot, working.revisionId);
-    if ((await stat(destination).catch(() => null))?.isDirectory()) return destination;
+    if ((await stat(destination).catch(() => null))?.isDirectory()) {
+      try { await verifyStageManifest(destination, working.content); }
+      catch { throw new ContentError('CONFLICT', 'La vista previa cambió en disco. Avise a la persona encargada del sistema.'); }
+      return destination;
+    }
     if (!preparing.has(working.revisionId)) {
       const pending = (async () => {
         const keys = mediaKeys(working.content);

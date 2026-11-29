@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createAdminHandler, createAdminServer } from './http-api.mjs';
 import { ContentError } from './content-store.mjs';
 import path from 'node:path';
-import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { Readable } from 'node:stream';
 
@@ -256,6 +256,11 @@ test('la vista previa privada exige sesión y revisión aprobada y sirve sus rec
       const css = await fetch(`${base}/api/site-preview/${revisionId}/fuentes.css`, { headers: { cookie } });
       assert.equal(css.status, 200);
       assert.match(css.headers.get('content-type'), /text\/css/);
+      assert.equal((await fetch(`${base}/api/site-preview/`, { headers: { cookie }, redirect: 'manual' })).status, 302);
+      await writeFile(path.join(previewRoot, revisionId, 'fuentes.css'), 'alterado');
+      const changed = await fetch(`${base}/api/site-preview/`, { headers: { cookie }, redirect: 'manual' });
+      assert.equal(changed.status, 409);
+      assert.match((await changed.json()).error, /cambió en disco/);
       assert.equal((await fetch(`${base}/api/site-preview/${revisionId}/fuentes.css`)).status, 401);
       assert.equal((await fetch(`${base}/api/site-preview/22222222-2222-4222-8222-222222222222/` , { headers: { cookie } })).status, 404);
       status = 'borrador';
