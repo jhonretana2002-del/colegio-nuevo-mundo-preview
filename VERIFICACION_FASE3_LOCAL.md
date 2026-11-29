@@ -13,7 +13,8 @@ Estas comprobaciones usan contenido y conexiones de prueba. No hubo MariaDB real
 - [x] Los medios cargados se copian cuando coinciden con su registro; un archivo alterado detiene la preparación.
 - [x] Un respaldo local conserva todas las versiones y el registro de la activa y la anterior. Un archivo alterado cancela la copia parcial.
 - [x] Una versión ausente se recupera desde el respaldo y vuelve a activarse. La comprobación posterior detecta paquetes inactivos dañados y referencias a versiones ausentes.
-- [x] La suite completa pasa: 181 pruebas, 0 fallos.
+- [x] Un servidor HTTP limitado al equipo local muestra la activación y restauración; rechaza paquetes dañados y rutas de la vista previa privada.
+- [x] La suite completa pasa: 182 pruebas, 0 fallos.
 
 ## Criterios pendientes antes de publicar
 
