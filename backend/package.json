@@ -10,6 +10,7 @@
     "db:upgrade-content": "node upgrade-content.mjs",
     "db:cleanup-media": "node cleanup-media.mjs",
     "stage:verify": "node verify-stage.mjs",
+    "release:prepare-approved": "node prepare-approved-release.mjs",
     "release:rehearse": "node rehearse-release.mjs",
     "start": "node private-server.mjs",
     "test": "node --test *.test.mjs"

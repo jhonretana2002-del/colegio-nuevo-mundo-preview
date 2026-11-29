@@ -48,6 +48,8 @@ Abrir `http://127.0.0.1:4873/colegio-nuevo-mundo-preview/`. El servidor local es
 
 ## Ensayo local de versiones y restauración
 
+Con MariaDB configurada más adelante, `node backend/prepare-approved-release.mjs C:\ruta\absoluta\a\versiones-colegio` leerá **solo la revisión de trabajo aprobada vigente**, verificará los medios registrados, generará las páginas con las rutas públicas actuales y guardará una versión íntegra. Si la revisión cambia durante la generación, se detendrá. El resultado indica el ID de la revisión, la versión de lectura y el ID del paquete. Este paso no activa ni publica el paquete; no requiere que el sitio público consuma `active.json`.
+
 Una copia ya preparada con `stage-preview.mjs` y su `stage-manifest.json` puede guardarse como versión en otra carpeta **fuera del repositorio**. El identificador es el SHA-256 del manifiesto. `preparar` comprueba todos los archivos antes y después de copiarlos; repetirlo con la misma copia reutiliza la versión íntegra. `activar` cambia únicamente el puntero local `active.json`, conserva la versión anterior y verifica la elegida. `restaurar` vuelve a la versión anterior; `estado` comprueba la integridad de la activa. Las rutas deben ser absolutas y las carpetas de copia y versiones deben estar separadas:
 
 ```powershell
