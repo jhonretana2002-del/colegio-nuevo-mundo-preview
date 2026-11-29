@@ -240,7 +240,8 @@ async function loadContent(){
   if(response.ok){const items=await response.json();availableMedia=privateMode?items:items.map(storageKey=>({storageKey,mimeType:storageKey.endsWith('.mp4')?'video/mp4':'image/webp',previewUrl:null}));}
  }catch{availableMedia=[];}
  labels.clear();$('categories').replaceChildren();$('pending').replaceChildren();undo=null;
- GROUPS.forEach((group,i)=>{const button=make('button',group.title);button.type='button';button.setAttribute('aria-controls','form');button.addEventListener('click',()=>{active=i;render();});$('categories').append(button);});
+ $('section-title').tabIndex=-1;
+ GROUPS.forEach((group,i)=>{const button=make('button',group.title);button.type='button';button.setAttribute('aria-controls','form');button.addEventListener('click',()=>{active=i;render();$('section-title').focus();});$('categories').append(button);});
  original.pendientes.forEach(text=>$('pending').append(make('li',text)));$('workspace').hidden=false;$('form').hidden=false;render();update();renderPublishedDiff();
  await loadRevisions();
 }
