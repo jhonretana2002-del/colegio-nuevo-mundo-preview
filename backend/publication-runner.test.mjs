@@ -41,3 +41,16 @@ test('recoge un trabajo pendiente al iniciar y detiene las consultas al cerrar',
   assert.equal(queries, stoppedAt);
   assert.equal(queries, 1);
 });
+
+test('una solicitud inválida antes de iniciar deja de esperar y registra el fallo', async () => {
+  let failed = false;
+  const pool = { execute: async sql => sql.includes('SELECT status')
+    ? [[{ status: 'pendiente' }]] : [[{ id: jobId }]] };
+  const runner = createPublicationRunner({ ...settings, pool,
+    run: async () => { throw new Error('La revisión cambió.'); },
+    fail: async ({ reason }) => { assert.match(reason, /revisión cambió/); failed = true; } });
+  const result = await runner.poll();
+  assert.equal(result.status, 'fallido');
+  assert.equal(failed, true);
+  await runner.stop();
+});
