@@ -16,6 +16,8 @@
     "release:verify-store": "node verify-release-store.mjs",
     "release:serve-rehearsal": "node serve-release-rehearsal.mjs",
     "release:rehearse": "node rehearse-release.mjs",
+    "release:serve-public": "node public-server.mjs",
+    "release:run-job": "node publication-worker.mjs",
     "release:backup": "node backup-release.mjs",
     "start": "node private-server.mjs",
     "test": "node --test *.test.mjs"

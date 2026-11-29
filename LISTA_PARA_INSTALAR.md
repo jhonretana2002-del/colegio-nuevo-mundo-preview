@@ -8,9 +8,9 @@ Este documento define qué significa **lista para instalar** en este repositorio
 - [x] Preparación de paquetes públicos verificables, registro de solicitudes y operaciones internas para iniciar, confirmar o fallar un trabajo.
 - [x] Ensayo local de activación, restauración y respaldo de paquetes, sin alterar el sitio visible.
 - [x] Pruebas automáticas de permisos, contenido, seguridad básica y flujos de publicación simulados en GitHub Actions.
-- [ ] Elegir y codificar un mecanismo de servicio público y despliegue **reproducible**. Debe servir el paquete activo, verificarlo después de activarlo y restaurar el anterior si falla la confirmación. Actualmente `active.json` solo lo lee el servidor de ensayo.
+- [x] Codificar el mecanismo de servicio público y despliegue: el servicio entrega el paquete activo y una prueba HTTP; el trabajador confirma la revisión y restaura la anterior si falla. Falta integrar su ejecución automática con el servidor privado y el arranque de instalación.
 - [ ] Separar la dirección final y la ruta pública de los valores de GitHub Pages. `contenido/colegio.json` aún contiene `publicUrl` y `basePath` de la vista previa. La instalación deberá generar enlaces y URL canónicas correctos sin modificar el diseño ni permitir que el panel altere estas rutas.
-- [ ] Probar el recorrido completo con un adaptador de despliegue de prueba: solicitud Admin → paquete aprobado → activación → comprobación visible → confirmación; y el recorrido de fallo con restauración.
+- [ ] Probar el recorrido completo con un adaptador de despliegue de prueba: solicitud Admin → paquete aprobado → activación → comprobación visible → confirmación; y el recorrido de fallo con restauración. Hay pruebas del servicio y trabajador con paquetes reales y HTTP local; falta la integración completa con MariaDB simulada.
 - [ ] Revisar contenido, accesibilidad y regresión visual de las páginas y del panel; registrar resultados y corregir defectos antes de declarar lista la entrega.
 - [ ] Preparar instrucciones de instalación, actualización, respaldo y restauración que coincidan con el mecanismo elegido. La instalación no debe requerir editar código fuente en el servidor.
 

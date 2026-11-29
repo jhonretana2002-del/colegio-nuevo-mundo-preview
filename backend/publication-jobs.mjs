@@ -167,7 +167,7 @@ export async function completePublicationJob({ pool, releaseRoot, jobId, verifyD
     throw new ContentError('INVALID_PACKAGE', 'El paquete no supera la verificación.');
   }
   const deployed = await verifyDeployment({ releaseId: candidate.release_id, documentId: candidate.document_id,
-    revisionId: candidate.revision_id });
+    revisionId: candidate.revision_id, contentSha256: proof.contentSha256 });
   if (deployed?.releaseId !== candidate.release_id || deployed?.confirmed !== true) {
     throw new ContentError('CONFLICT', 'El despliegue público aún no está confirmado.');
   }
