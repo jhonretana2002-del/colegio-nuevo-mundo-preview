@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -306,4 +306,9 @@ test('la vista previa local sirve páginas y recursos solo bajo el prefijo del s
   assert.equal((await media.arrayBuffer()).byteLength, 4);
   assert.equal((await fetch(origin + '/admin/')).status, 404);
   assert.equal((await fetch(origin + source.basePath + '.env')).status, 404);
+  const external = path.join(folder, 'private');
+  await mkdir(external);
+  await writeFile(path.join(external, 'secret.css'), 'contenido privado');
+  await symlink(external, path.join(outputRoot, 'escape'), 'junction');
+  assert.equal((await fetch(origin + source.basePath + 'escape/secret.css')).status, 404);
 });

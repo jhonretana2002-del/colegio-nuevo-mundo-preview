@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { createServer } from 'node:http';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { createPrivateServer, privateConfig } from './private-server.mjs';
+import { createPrivateServer, privateConfig, servePrivateStatic } from './private-server.mjs';
 
 const config = { pool: {}, origin: 'https://admin.example.test', csrfSecret: 'a'.repeat(32), mfaKey: 'b'.repeat(64), mediaRoot: path.resolve('uploads'), loginGate: async () => true };
 
@@ -36,4 +38,26 @@ test('sirve solo archivos necesarios del panel y respeta rangos de video', async
     assert.equal((await video.arrayBuffer()).byteLength, 16);
     assert.match(video.headers.get('content-range'), /^bytes 0-15\//);
   } finally { await new Promise(resolve => server.close(resolve)); }
+});
+
+test('rechaza un recurso permitido cuando un enlace sale de la carpeta del proyecto', async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'cnm-static-root-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const siteRoot = path.join(folder, 'site');
+  const external = path.join(folder, 'external');
+  await mkdir(siteRoot);
+  await mkdir(external);
+  await writeFile(path.join(external, 'gestion.js'), 'contenido fuera del proyecto');
+  await symlink(external, path.join(siteRoot, 'admin'), 'junction');
+  const server = createServer((req, res) => servePrivateStatic(req, res, siteRoot));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const url = `http://127.0.0.1:${server.address().port}/admin/gestion.js`;
+  assert.equal((await fetch(url)).status, 404);
+  await rm(path.join(siteRoot, 'admin'));
+  await mkdir(path.join(siteRoot, 'admin'));
+  await writeFile(path.join(siteRoot, 'admin', 'gestion.js'), 'recurso del proyecto');
+  const valid = await fetch(url);
+  assert.equal(valid.status, 200);
+  assert.equal(await valid.text(), 'recurso del proyecto');
 });

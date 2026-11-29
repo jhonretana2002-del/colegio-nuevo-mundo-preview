@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createDatabasePool } from './db.mjs';
@@ -44,17 +44,20 @@ export function privateConfig(env = process.env) {
   return { origin: env.PUBLIC_ORIGIN, csrfSecret: env.CSRF_SECRET, mfaKey: env.MFA_ENCRYPTION_KEY, loginLimitSecret: env.LOGIN_LIMIT_SECRET, mediaRoot: env.MEDIA_ROOT, previewRoot: env.PREVIEW_ROOT, port };
 }
 
-export async function servePrivateStatic(req, res) {
+export async function servePrivateStatic(req, res, assetRoot = root) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); res.end(); return; }
   const pathname = new URL(req.url, 'http://localhost').pathname;
   if (pathname === '/') { res.writeHead(302, { Location: source.publicUrl }); res.end(); return; }
   let relative = pathname === '/admin/' || pathname === '/admin' ? 'admin/index.html' : pathname.slice(1);
   if (pathname.startsWith(base)) relative = pathname.slice(base.length);
   if (!staticPaths.has(relative)) { res.writeHead(404, { 'Cache-Control': 'no-store' }); res.end(); return; }
-  const file = path.resolve(root, ...relative.split('/'));
-  if (!file.startsWith(root + path.sep)) { res.writeHead(404); res.end(); return; }
+  const folder = path.resolve(assetRoot);
+  const file = path.resolve(folder, ...relative.split('/'));
+  if (!file.startsWith(folder + path.sep)) { res.writeHead(404); res.end(); return; }
   try {
-    const info = await stat(file);
+    const [canonicalRoot, canonicalFile] = await Promise.all([realpath(folder), realpath(file)]);
+    if (!canonicalFile.startsWith(canonicalRoot + path.sep)) throw new Error('Ruta fuera del proyecto.');
+    const info = await stat(canonicalFile);
     if (!info.isFile()) throw new Error('No es archivo.');
     const headers = { 'Content-Type': mime[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'Accept-Ranges': 'bytes' };
     const range = req.headers.range;
@@ -73,7 +76,7 @@ export async function servePrivateStatic(req, res) {
     headers['Content-Length'] = end - start + 1;
     res.writeHead(range ? 206 : 200, headers);
     if (req.method === 'HEAD') { res.end(); return; }
-    const stream = createReadStream(file, { start, end });
+    const stream = createReadStream(canonicalFile, { start, end });
     stream.on('error', () => res.destroy());
     stream.pipe(res);
   } catch { res.writeHead(404); res.end(); }
