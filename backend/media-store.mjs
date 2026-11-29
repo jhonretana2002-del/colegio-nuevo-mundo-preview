@@ -5,6 +5,7 @@ import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { ContentError } from './content-store.mjs';
 import sharp from 'sharp';
+import { decodeVideoFrames } from './video-decode.mjs';
 
 const staticMedia = JSON.parse(readFileSync(new URL('../contenido/medios-disponibles.json', import.meta.url), 'utf8'));
 const TYPES = new Map([
@@ -148,7 +149,7 @@ export async function listMedia(pool) {
   ];
 }
 
-export async function uploadMedia(pool, request, { actorId, role, mediaRoot }) {
+export async function uploadMedia(pool, request, { actorId, role, mediaRoot, videoDecoder = decodeVideoFrames }) {
   if (role !== 'admin') throw new ContentError('FORBIDDEN_CHANGE', 'Solo Admin puede agregar imágenes o videos.');
   if (typeof actorId !== 'string' || !actorId) throw new ContentError('UNAUTHORIZED', 'Sesión requerida.');
   const mime = String(request.headers['content-type'] ?? '').toLowerCase();
@@ -212,6 +213,13 @@ export async function uploadMedia(pool, request, { actorId, role, mediaRoot }) {
     } else {
       const video = await validMp4Structure(tmp, count);
       if (!video) throw new ContentError('INVALID_MEDIA', 'El video MP4 está incompleto o dañado, o no usa imagen H.264 compatible.');
+      try { await videoDecoder(tmp); }
+      catch (error) {
+        if (['ENOENT', 'EACCES', 'EPERM', 'ENOBUFS', 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'].includes(error.code) || error.killed) {
+          throw new ContentError('VIDEO_DECODER_UNAVAILABLE', 'El servidor aún no puede procesar videos. Avise a la persona encargada del sistema.');
+        }
+        throw new ContentError('INVALID_MEDIA', 'El video no se puede reproducir. Use un MP4 H.264 válido.');
+      }
       width = video.width; height = video.height;
       await rename(tmp, final);
     }

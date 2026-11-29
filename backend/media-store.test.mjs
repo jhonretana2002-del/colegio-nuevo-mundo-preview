@@ -106,13 +106,41 @@ test('Admin puede registrar un video MP4 con su tipo correcto', async () => {
   try {
     const actualVideo = await readFile(new URL('../assets/portada/portada-optimizada.mp4', import.meta.url));
     const db = fakePool();
-    const result = await uploadMedia(db.pool, request(actualVideo, 'video/mp4'), { actorId: 'user-1', role: 'admin', mediaRoot });
+    let decoded = false;
+    const result = await uploadMedia(db.pool, request(actualVideo, 'video/mp4'), { actorId: 'user-1', role: 'admin', mediaRoot,
+      videoDecoder: async file => { assert.equal((await readFile(file)).length, actualVideo.length); decoded = true; } });
+    assert.equal(decoded, true);
     assert.equal(result.mimeType, 'video/mp4');
     assert.match(result.storageKey, /\.mp4$/);
     assert.equal(result.bytes, actualVideo.length);
     assert.ok(result.width > 0 && result.height > 0);
     const recorded = db.queries.find(item => item.sql.startsWith('INSERT INTO media_assets')).params;
     assert.deepEqual([recorded[5], recorded[6]], [result.width, result.height]);
+  } finally { await rm(mediaRoot, { recursive: true, force: true }); }
+});
+
+test('un video que falla al decodificarse no se registra ni deja archivos', async () => {
+  const mediaRoot = await mkdtemp(path.join(tmpdir(), 'cnm-media-'));
+  try {
+    const actualVideo = await readFile(new URL('../assets/portada/portada-optimizada.mp4', import.meta.url));
+    const db = fakePool();
+    await assert.rejects(uploadMedia(db.pool, request(actualVideo, 'video/mp4'), { actorId: 'user-1', role: 'admin', mediaRoot,
+      videoDecoder: async () => { throw new Error('fotograma dañado'); } }), /no se puede reproducir/);
+    assert.equal(db.queries.some(item => item.sql.startsWith('INSERT INTO media_assets')), false);
+    assert.deepEqual(await readdir(mediaRoot), []);
+  } finally { await rm(mediaRoot, { recursive: true, force: true }); }
+});
+
+test('sin decodificador de video informa configuración pendiente y limpia la carga', async () => {
+  const mediaRoot = await mkdtemp(path.join(tmpdir(), 'cnm-media-'));
+  try {
+    const actualVideo = await readFile(new URL('../assets/portada/portada-optimizada.mp4', import.meta.url));
+    const db = fakePool();
+    const missing = new Error('ffmpeg ausente'); missing.code = 'ENOENT';
+    await assert.rejects(uploadMedia(db.pool, request(actualVideo, 'video/mp4'), { actorId: 'user-1', role: 'admin', mediaRoot,
+      videoDecoder: async () => { throw missing; } }), error => error.code === 'VIDEO_DECODER_UNAVAILABLE');
+    assert.equal(db.queries.some(item => item.sql.startsWith('INSERT INTO media_assets')), false);
+    assert.deepEqual(await readdir(mediaRoot), []);
   } finally { await rm(mediaRoot, { recursive: true, force: true }); }
 });
 

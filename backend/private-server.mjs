@@ -33,6 +33,7 @@ export function privateConfig(env = process.env) {
   }
   if (env.CSRF_SECRET.length < 32 || env.LOGIN_LIMIT_SECRET.length < 32 || !/^[0-9a-fA-F]{64}$/.test(env.MFA_ENCRYPTION_KEY)) throw new Error('Los secretos privados son inválidos.');
   if (!path.isAbsolute(env.MEDIA_ROOT)) throw new Error('MEDIA_ROOT debe ser una ruta absoluta.');
+  if (env.FFMPEG_PATH && !path.isAbsolute(env.FFMPEG_PATH)) throw new Error('FFMPEG_PATH debe ser una ruta absoluta.');
   if (!path.isAbsolute(env.PREVIEW_ROOT)) throw new Error('PREVIEW_ROOT debe ser una ruta absoluta.');
   const previewFolder = path.resolve(env.PREVIEW_ROOT);
   if (previewFolder === root || previewFolder.startsWith(root + path.sep) || previewFolder === path.parse(previewFolder).root) {

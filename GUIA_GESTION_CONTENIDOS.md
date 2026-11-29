@@ -35,9 +35,11 @@ El editor muestra la lista pendiente y no la convierte automáticamente en infor
 3. Corregir los avisos de validación. En GitHub Pages, descargar `colegio-borrador.json`; en el servidor privado, guardar el borrador.
 4. En el panel privado, enviar el borrador a revisión. Admin compara la versión guardada con el contenido público y la aprueba o la devuelve explicando qué corregir.
 5. Si se devuelve, ajustar los campos, guardar una versión nueva y enviarla nuevamente. El historial muestra las últimas 20 versiones y el motivo de devolución.
-6. Para publicar, el responsable técnico aún debe incorporar la copia aprobada en `contenido/colegio.json`, regenerar y verificar el sitio. El despliegue desde el panel sigue pendiente.
+6. Para publicar, el responsable técnico deberá partir de la revisión aprobada, generar y verificar la copia completa del sitio y ejecutar el despliegue reversible. Ese último mecanismo sigue pendiente.
 
 En GitHub Pages la recarga vuelve a los datos originales; cerrar la pestaña sin descargar pierde el borrador. Allí se pueden seleccionar archivos ya incluidos en la muestra. En el servidor privado, Admin también puede elegir un archivo nuevo de su equipo, esperar a que termine la carga, revisar el cambio y guardar el borrador. Moderador no ve el control para subir archivos. La carga y el guardado se han probado con dobles de MariaDB, pero no con una instancia real ni con el despliegue final.
+
+Antes de registrar un video nuevo, el servidor comprueba su estructura H.264 y pide a FFmpeg que decodifique todos sus fotogramas. Si el video falla, la carga se elimina y se muestra un aviso; si FFmpeg aún no está instalado en el servidor privado, se indica que debe intervenir la persona encargada. El ejecutable se configura con `FFMPEG_PATH` durante la instalación final.
 
 ## Integración privada pendiente
 

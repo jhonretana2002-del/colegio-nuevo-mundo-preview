@@ -211,6 +211,21 @@ test('Admin puede enviar un archivo sin declarar identidad en el cuerpo', async 
   });
 });
 
+test('la API informa falta de FFmpeg sin registrar el video', async () => {
+  const token = 'f'.repeat(64);
+  await withServer({ stores: {
+    auth: { readSession: async () => ({ actor_id: 'admin-real', role: 'admin' }) },
+    media: { uploadMedia: async () => { throw new ContentError('VIDEO_DECODER_UNAVAILABLE', 'El servidor aún no puede procesar videos.'); } },
+  } }, async base => {
+    const cookie = `__Host-cnm_session=${token}`;
+    const { csrfToken } = await (await fetch(`${base}/api/auth/me`, { headers: { cookie } })).json();
+    const response = await fetch(`${base}/api/media`, { method: 'POST',
+      headers: { origin, cookie, 'content-type': 'video/mp4', 'x-csrf-token': csrfToken }, body: Buffer.from('video') });
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error, /procesar videos/);
+  });
+});
+
 test('la miniatura privada exige sesión y transmite el tamaño solicitado', async () => {
   const token = 'e'.repeat(64);
   const id = '11111111-1111-4111-8111-111111111111';
