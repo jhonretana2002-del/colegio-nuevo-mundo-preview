@@ -62,6 +62,8 @@ test('genera la ruta y URL final del servidor sin modificar el contenido aprobad
   const home = await readFile(path.join(release.folder, 'index.html'), 'utf8');
   assert.match(home, /rel="canonical" href="https:\/\/colegio\.example\/"/);
   assert.match(home, /href="\/admisiones\/"/);
+  assert.match(home, /href="\/admin\/"/);
+  assert.doesNotMatch(home, /noindex,nofollow|data-static-preview/);
   assert.equal(content.basePath, '/colegio-nuevo-mundo-preview/');
   const server = createPublicSiteServer({ releaseRoot, basePath: '/' });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

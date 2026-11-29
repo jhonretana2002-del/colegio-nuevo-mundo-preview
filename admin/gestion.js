@@ -117,7 +117,7 @@ async function loadPublicationStatus(){
   if(!response.ok)throw Error('Estado no disponible.');
   const result=await response.json();
   publicationRequested=['pendiente','ejecutando','exitoso'].includes(result.status);
-  const messages={pendiente:'La solicitud está registrada y espera el despliegue.',ejecutando:'La publicación está en proceso. La página visible aún puede mostrar la versión anterior.',exitoso:'La solicitud figura como completada.',fallido:'La solicitud anterior falló. Puede volver a intentarlo después de revisar el problema.'};
+  const messages={pendiente:'La solicitud está en espera. Se procesará automáticamente.',ejecutando:'La publicación está en proceso. La página visible aún puede mostrar la versión anterior.',exitoso:'La página ya muestra esta versión.',fallido:'La publicación falló y se conservó la versión anterior. Avise a la persona encargada antes de reintentar.'};
   $('publication-status').textContent=messages[result.status]??'';
   renderWorkflow();
  }catch{$('publication-status').textContent='No se pudo comprobar el estado de la publicación. Intente recargar la página.';}
@@ -306,7 +306,7 @@ $('request-publication').addEventListener('click',async()=>{
   const result=await response.json();
   if(response.status===409){$('publication-status').textContent='El contenido cambió. Recargue la página y revise antes de solicitar la publicación.';return;}
   if(!response.ok){$('publication-status').textContent=result.error??'No se pudo preparar la solicitud.';return;}
-  publicationRequested=true;renderWorkflow();$('publication-status').textContent=result.existing?'Ya había una solicitud para esta versión. Sigue pendiente de despliegue.':'Solicitud registrada. La página pública permanece igual hasta completar el despliegue.';
+  publicationRequested=true;renderWorkflow();$('publication-status').textContent=result.existing?'Ya había una solicitud para esta versión. Se procesará automáticamente.':'Solicitud registrada. Se procesará automáticamente; la página pública permanece igual hasta confirmar el cambio.';
  }catch{$('publication-status').textContent='No se pudo conectar con el servidor. Compruebe el estado antes de reintentar.';}
  finally{button.disabled=false;}
 });
@@ -337,3 +337,4 @@ try{
  else if(session.ok){const identity=await session.json();csrfToken=identity.csrfToken;configurePrivate(identity.role,identity.publicationAvailable);await loadContent();}
  else throw Error('No se pudo comprobar la sesión.');
 }catch{$('state').textContent='No se pudo cargar el editor. Recargue la página o consulte al administrador.';}
+setInterval(()=>{if(!document.hidden&&publicationRequested)void loadPublicationStatus();},5000);

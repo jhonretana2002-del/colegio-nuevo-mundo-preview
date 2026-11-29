@@ -18,6 +18,7 @@
     "release:rehearse": "node rehearse-release.mjs",
     "release:serve-public": "node public-server.mjs",
     "release:run-job": "node publication-worker.mjs",
+    "release:bootstrap": "node bootstrap-release.mjs",
     "release:backup": "node backup-release.mjs",
     "start": "node private-server.mjs",
     "test": "node --test *.test.mjs"

@@ -67,7 +67,8 @@ export async function stagePreview({ content, outputRoot, mediaRoot, mediaRecord
     await copyUploaded(content, mediaRoot, temporary, mediaRecords);
     for (const key of mediaReferences(content)) await access(path.join(temporary, key));
     await generateSite({ ...content, basePath: outputBasePath, publicUrl: location?.publicUrl ?? content.publicUrl },
-      { outputRoot: temporary, resourceRoot: temporary });
+      { outputRoot: temporary, resourceRoot: temporary, adminPath: location ? '/admin/' : null,
+        publicMode: Boolean(location) });
     await writeStageManifest(temporary, content, sourceRevision, outputBasePath);
     await verifyStageManifest(temporary, content, sourceRevision, sourceRevision ? outputBasePath : null);
     await rename(temporary, destination);

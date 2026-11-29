@@ -7,6 +7,8 @@ import { createDatabasePool } from './db.mjs';
 import { createAdminHandler } from './http-api.mjs';
 import { createLoginGate } from './login-limit.mjs';
 import { getWorking } from './content-store.mjs';
+import { publicLocation } from './public-location.mjs';
+import { createPublicationRunner } from './publication-runner.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = JSON.parse(await readFile(new URL('../contenido/colegio.json', import.meta.url), 'utf8'));
@@ -40,6 +42,8 @@ export function privateConfig(env = process.env) {
     throw new Error('PREVIEW_ROOT debe estar fuera del repositorio y dentro de una carpeta dedicada.');
   }
   if (env.RELEASE_ROOT) {
+    if (!env.PUBLIC_SITE_URL) throw new Error('PUBLIC_SITE_URL es obligatoria al habilitar publicaciones.');
+    publicLocation(env.PUBLIC_SITE_URL);
     if (!path.isAbsolute(env.RELEASE_ROOT)) throw new Error('RELEASE_ROOT debe ser una ruta absoluta.');
     const releaseFolder = path.resolve(env.RELEASE_ROOT);
     const mediaFolder = path.resolve(env.MEDIA_ROOT);
@@ -51,15 +55,15 @@ export function privateConfig(env = process.env) {
   }
   const port = Number(env.PORT ?? 4874);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT inválido.');
-  return { origin: env.PUBLIC_ORIGIN, csrfSecret: env.CSRF_SECRET, mfaKey: env.MFA_ENCRYPTION_KEY, loginLimitSecret: env.LOGIN_LIMIT_SECRET, mediaRoot: env.MEDIA_ROOT, previewRoot: env.PREVIEW_ROOT, releaseRoot: env.RELEASE_ROOT ?? null, port };
+  return { origin: env.PUBLIC_ORIGIN, csrfSecret: env.CSRF_SECRET, mfaKey: env.MFA_ENCRYPTION_KEY, loginLimitSecret: env.LOGIN_LIMIT_SECRET, mediaRoot: env.MEDIA_ROOT, previewRoot: env.PREVIEW_ROOT, releaseRoot: env.RELEASE_ROOT ?? null, publicSiteUrl: env.PUBLIC_SITE_URL ?? null, port };
 }
 
-export async function servePrivateStatic(req, res, assetRoot = root) {
+export async function servePrivateStatic(req, res, assetRoot = root, publicSiteUrl = source.publicUrl) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); res.end(); return; }
   let pathname;
   try { pathname = new URL(req.url, 'http://localhost').pathname; }
   catch { res.writeHead(400); res.end(); return; }
-  if (pathname === '/') { res.writeHead(302, { Location: source.publicUrl }); res.end(); return; }
+  if (pathname === '/') { res.writeHead(302, { Location: publicSiteUrl }); res.end(); return; }
   let relative = pathname === '/admin/' || pathname === '/admin' ? 'admin/index.html' : pathname.slice(1);
   if (pathname.startsWith(base)) relative = pathname.slice(base.length);
   if (!staticPaths.has(relative)) { res.writeHead(404, { 'Cache-Control': 'no-store' }); res.end(); return; }
@@ -104,7 +108,7 @@ export function createPrivateServer(options) {
     try { pathname = new URL(req.url, options.origin).pathname; }
     catch { res.writeHead(400); res.end(); return; }
     if (pathname.startsWith('/api/')) return api(req, res);
-    return servePrivateStatic(req, res);
+    return servePrivateStatic(req, res, root, options.publicSiteUrl ?? source.publicUrl);
   });
 }
 
@@ -115,10 +119,13 @@ if (invokedDirectly) {
   try {
     await pool.query('SELECT 1');
     await getWorking(pool);
-    const server = createPrivateServer({ pool, origin: config.origin, csrfSecret: config.csrfSecret, mfaKey: config.mfaKey, mediaRoot: config.mediaRoot, previewRoot: config.previewRoot, releaseRoot: config.releaseRoot, loginGate: createLoginGate(pool, config.loginLimitSecret), trustedProxy: true });
+    const server = createPrivateServer({ pool, origin: config.origin, csrfSecret: config.csrfSecret, mfaKey: config.mfaKey, mediaRoot: config.mediaRoot, previewRoot: config.previewRoot, releaseRoot: config.releaseRoot, publicSiteUrl: config.publicSiteUrl, loginGate: createLoginGate(pool, config.loginLimitSecret), trustedProxy: true });
     await new Promise((resolve, reject) => server.once('error', reject).listen(config.port, '127.0.0.1', resolve));
     console.log(`Panel privado escuchando en 127.0.0.1:${config.port}, detrás de ${config.origin}`);
-    const shutdown = async () => { await new Promise(resolve => server.close(resolve)); await pool.end(); };
+    const runner = config.releaseRoot ? createPublicationRunner({ pool, releaseRoot: config.releaseRoot,
+      publicBaseUrl: config.publicSiteUrl, onError: error => console.error('Publicación pendiente:', error) }) : null;
+    runner?.start();
+    const shutdown = async () => { await new Promise(resolve => server.close(resolve)); await runner?.stop(); await pool.end(); };
     process.once('SIGINT', shutdown);
     process.once('SIGTERM', shutdown);
   } catch (error) {

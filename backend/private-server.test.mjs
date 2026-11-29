@@ -15,9 +15,10 @@ test('servidor privado exige secretos, HTTPS y carpeta absoluta', () => {
   assert.throws(() => privateConfig({ PUBLIC_ORIGIN: 'https://admin.example.test', CSRF_SECRET: 'a'.repeat(32), MFA_ENCRYPTION_KEY: 'b'.repeat(64), LOGIN_LIMIT_SECRET: 'c'.repeat(32), MEDIA_ROOT: path.resolve('uploads'), PREVIEW_ROOT: path.resolve('previews') }), /fuera del repositorio/);
   assert.throws(() => privateConfig({ PUBLIC_ORIGIN: 'https://admin.example.test', CSRF_SECRET: 'a'.repeat(32), MFA_ENCRYPTION_KEY: 'b'.repeat(64), LOGIN_LIMIT_SECRET: 'c'.repeat(32), MEDIA_ROOT: path.resolve('uploads'), PREVIEW_ROOT: path.join(tmpdir(), 'cnm-private-preview'), FFMPEG_PATH: 'ffmpeg' }), /FFMPEG_PATH/);
   const releaseEnv = { PUBLIC_ORIGIN: 'https://admin.example.test', CSRF_SECRET: 'a'.repeat(32), MFA_ENCRYPTION_KEY: 'b'.repeat(64), LOGIN_LIMIT_SECRET: 'c'.repeat(32), MEDIA_ROOT: path.resolve('uploads'), PREVIEW_ROOT: path.join(tmpdir(), 'cnm-private-preview') };
-  assert.equal(privateConfig({ ...releaseEnv, RELEASE_ROOT: path.join(tmpdir(), 'cnm-private-releases') }).releaseRoot, path.join(tmpdir(), 'cnm-private-releases'));
-  assert.throws(() => privateConfig({ ...releaseEnv, RELEASE_ROOT: releaseEnv.PREVIEW_ROOT }), /RELEASE_ROOT/);
-  assert.throws(() => privateConfig({ ...releaseEnv, RELEASE_ROOT: path.resolve('releases') }), /RELEASE_ROOT/);
+  assert.throws(() => privateConfig({ ...releaseEnv, RELEASE_ROOT: path.join(tmpdir(), 'cnm-private-releases') }), /PUBLIC_SITE_URL/);
+  assert.equal(privateConfig({ ...releaseEnv, RELEASE_ROOT: path.join(tmpdir(), 'cnm-private-releases'), PUBLIC_SITE_URL: 'https://colegio.example/' }).releaseRoot, path.join(tmpdir(), 'cnm-private-releases'));
+  assert.throws(() => privateConfig({ ...releaseEnv, RELEASE_ROOT: releaseEnv.PREVIEW_ROOT, PUBLIC_SITE_URL: 'https://colegio.example/' }), /RELEASE_ROOT/);
+  assert.throws(() => privateConfig({ ...releaseEnv, RELEASE_ROOT: path.resolve('releases'), PUBLIC_SITE_URL: 'https://colegio.example/' }), /RELEASE_ROOT/);
 });
 
 test('sirve solo archivos necesarios del panel y respeta rangos de video', async () => {
