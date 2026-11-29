@@ -46,7 +46,9 @@ export function privateConfig(env = process.env) {
 
 export async function servePrivateStatic(req, res, assetRoot = root) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); res.end(); return; }
-  const pathname = new URL(req.url, 'http://localhost').pathname;
+  let pathname;
+  try { pathname = new URL(req.url, 'http://localhost').pathname; }
+  catch { res.writeHead(400); res.end(); return; }
   if (pathname === '/') { res.writeHead(302, { Location: source.publicUrl }); res.end(); return; }
   let relative = pathname === '/admin/' || pathname === '/admin' ? 'admin/index.html' : pathname.slice(1);
   if (pathname.startsWith(base)) relative = pathname.slice(base.length);
@@ -88,7 +90,10 @@ export async function servePrivateStatic(req, res, assetRoot = root) {
 export function createPrivateServer(options) {
   const api = createAdminHandler(options);
   return createServer((req, res) => {
-    if (new URL(req.url, options.origin).pathname.startsWith('/api/')) return api(req, res);
+    let pathname;
+    try { pathname = new URL(req.url, options.origin).pathname; }
+    catch { res.writeHead(400); res.end(); return; }
+    if (pathname.startsWith('/api/')) return api(req, res);
     return servePrivateStatic(req, res);
   });
 }

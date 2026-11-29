@@ -15,8 +15,8 @@ Estas comprobaciones usan contenido y conexiones de prueba. No hubo MariaDB real
 - [x] Una versión ausente se recupera desde el respaldo y vuelve a activarse. La comprobación posterior detecta paquetes inactivos dañados y referencias a versiones ausentes.
 - [x] Un servidor HTTP limitado al equipo local muestra la activación y restauración; rechaza paquetes dañados y rutas de la vista previa privada.
 - [x] El repositorio incluye un flujo de GitHub Actions que ejecuta la suite sin desplegar. La primera ejecución completó correctamente en la rama de desarrollo: `https://github.com/jhonretana2002-del/colegio-nuevo-mundo-preview/actions/runs/46308019505`.
-- [x] El servidor privado y la vista previa rechazan enlaces que salen del área permitida; responden sin interrumpirse ante un recurso vacío y rechazan rangos de bytes imposibles.
-- [x] La suite completa pasa: 183 pruebas, 0 fallos.
+- [x] El servidor privado y la vista previa rechazan enlaces que salen del área permitida; responden sin interrumpirse ante recursos vacíos, rangos de bytes imposibles y rutas HTTP malformadas.
+- [x] La suite completa pasa: 184 pruebas, 0 fallos.
 
 ## Criterios pendientes antes de publicar
 

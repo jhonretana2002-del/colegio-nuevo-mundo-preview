@@ -6,6 +6,7 @@ import path from 'node:path';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { Readable } from 'node:stream';
+import { get as httpGet } from 'node:http';
 
 const origin = 'https://admin.example.test';
 const csrfSecret = 'a-private-secret-with-at-least-32-characters';
@@ -25,6 +26,20 @@ test('no crea API sin límite de acceso y origen HTTPS', () => {
   assert.throws(() => createAdminHandler({ pool: {}, origin: 'http://localhost', csrfSecret, mfaKey, mediaRoot, loginGate: async () => true }), /HTTPS/);
   assert.throws(() => createAdminHandler({ pool: {}, origin, csrfSecret, mediaRoot, loginGate: async () => true }), /MFA/);
   assert.throws(() => createAdminHandler({ pool: {}, origin, csrfSecret, mfaKey, loginGate: async () => true }), /medios/);
+});
+
+test('la API responde 400 a una ruta HTTP malformada y permanece disponible', async () => {
+  await withServer({}, async base => {
+    const port = Number(new URL(base).port);
+    const status = await new Promise((resolve, reject) => {
+      const request = httpGet({ hostname: '127.0.0.1', port, path: 'http://[' }, response => {
+        response.resume(); resolve(response.statusCode);
+      });
+      request.on('error', reject);
+    });
+    assert.equal(status, 400);
+    assert.equal((await fetch(`${base}/api/auth/me`)).status, 401);
+  });
 });
 
 test('login, CSRF y rol se obtienen de sesión, no del cuerpo', async () => {

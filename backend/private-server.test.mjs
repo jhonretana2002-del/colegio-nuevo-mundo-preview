@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { createServer } from 'node:http';
+import { createServer, get as httpGet } from 'node:http';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { createPrivateServer, privateConfig, servePrivateStatic } from './private-server.mjs';
@@ -28,6 +28,14 @@ test('sirve solo archivos necesarios del panel y respeta rangos de video', async
     assert.equal((await fetch(`${base}/lib/content-policy.mjs`)).status, 200);
     assert.equal((await fetch(`${base}/backend/.env.example`)).status, 404);
     assert.equal((await fetch(`${base}/contenido/colegio.json`)).status, 404);
+    const malformed = await new Promise((resolve, reject) => {
+      const request = httpGet({ hostname: '127.0.0.1', port: server.address().port, path: 'http://[' }, response => {
+        response.resume(); resolve(response.statusCode);
+      });
+      request.on('error', reject);
+    });
+    assert.equal(malformed, 400);
+    assert.equal((await fetch(`${base}/admin/gestion.js`)).status, 200);
     const lumiImage = await fetch(`${base}/colegio-nuevo-mundo-preview/assets/mundito-saludo-4frames.png`);
     assert.equal(lumiImage.status, 200);
     assert.equal(lumiImage.headers.get('content-type'), 'image/png');

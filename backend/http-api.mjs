@@ -99,8 +99,10 @@ export function createAdminHandler({ pool, origin, csrfSecret, mfaKey, mediaRoot
     return destination;
   }
   return async (req, res) => {
+    let requestUrl;
+    try { requestUrl = new URL(req.url, origin); }
+    catch { return respond(res, 400, { error: 'Ruta inválida.' }); }
     try {
-      const requestUrl = new URL(req.url, origin);
       const pathname = requestUrl.pathname;
       const method = req.method;
       if (method === 'POST' && req.headers.origin !== origin) {
