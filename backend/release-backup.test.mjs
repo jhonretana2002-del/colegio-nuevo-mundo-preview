@@ -4,7 +4,7 @@ import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { stagePreview } from './stage-preview.mjs';
-import { activateRelease, prepareRelease, readActiveRelease, restorePreviousRelease, verifyActiveRelease } from './release-store.mjs';
+import { activateRelease, prepareRelease, readActiveRelease, restorePreviousRelease, verifyActiveRelease, verifyReleaseStore } from './release-store.mjs';
 import { backupReleaseStore } from './release-backup.mjs';
 import { verifyStageManifest } from './stage-manifest.mjs';
 
@@ -35,6 +35,9 @@ test('respalda todas las versiones verificadas y conserva el puntero activo', as
   assert.deepEqual(result, { backupRoot, versions: 2, activeReleaseId: second.releaseId });
   assert.deepEqual(await readActiveRelease(backupRoot), await readActiveRelease(releaseRoot));
   assert.equal((await verifyActiveRelease(backupRoot)).releaseId, second.releaseId);
+  assert.deepEqual(await verifyReleaseStore(backupRoot), {
+    versions: 2, activeReleaseId: second.releaseId, previousReleaseId: first.releaseId,
+  });
   assert.deepEqual((await readdir(path.join(backupRoot, 'versions'))).sort(), [first.releaseId, second.releaseId].sort());
   await verifyStageManifest(path.join(backupRoot, 'versions', first.releaseId), source);
   await verifyStageManifest(path.join(backupRoot, 'versions', second.releaseId), changed);
@@ -49,6 +52,8 @@ test('respalda todas las versiones verificadas y conserva el puntero activo', as
   assert.equal(recovered.releaseId, first.releaseId);
   assert.equal((await restorePreviousRelease(releaseRoot)).releaseId, first.releaseId);
   await verifyActiveRelease(releaseRoot);
+  await writeFile(path.join(backupRoot, 'versions', first.releaseId, 'fuentes.css'), 'dañado después del respaldo');
+  await assert.rejects(verifyReleaseStore(backupRoot), /alterado o incompleto/);
 });
 
 test('un archivo alterado cancela el respaldo sin dejar carpeta parcial', async t => {

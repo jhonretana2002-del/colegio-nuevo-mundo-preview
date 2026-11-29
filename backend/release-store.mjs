@@ -114,6 +114,23 @@ export async function verifyPreparedRelease(releaseRoot, releaseId, content, sou
   return { releaseId, ...verified };
 }
 
+export async function verifyReleaseStore(releaseRoot) {
+  const root = await checkedRoot(releaseRoot);
+  const ids = await listReleaseVersions(root);
+  for (const releaseId of ids) {
+    if (await releaseDigest(releaseFolder(root, releaseId)) !== releaseId) {
+      throw new Error(`El paquete ${releaseId} no coincide con su manifiesto.`);
+    }
+  }
+  const state = await readActiveRelease(root);
+  if (state && (!ids.includes(state.releaseId) ||
+      (state.previousReleaseId !== null && !ids.includes(state.previousReleaseId)))) {
+    throw new Error('El registro activo señala una versión ausente.');
+  }
+  return { versions: ids.length, activeReleaseId: state?.releaseId ?? null,
+    previousReleaseId: state?.previousReleaseId ?? null };
+}
+
 async function switchRelease(root, choose) {
   const lockPath = path.join(root, '.activation.lock');
   let lock;

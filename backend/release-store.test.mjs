@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { stagePreview } from './stage-preview.mjs';
 import { verifyStageManifest } from './stage-manifest.mjs';
-import { activateRelease, prepareRelease, readActiveRelease, restorePreviousRelease, verifyActiveRelease } from './release-store.mjs';
+import { activateRelease, prepareRelease, readActiveRelease, restorePreviousRelease, verifyActiveRelease, verifyReleaseStore } from './release-store.mjs';
 
 const source = JSON.parse(await readFile(new URL('../contenido/colegio.json', import.meta.url)));
 
@@ -42,6 +42,8 @@ test('prepara versiones íntegras, activa y restaura sin borrar la anterior', as
   assert.equal(restored.releaseId, first.releaseId);
   assert.equal(restored.previousReleaseId, second.releaseId);
   assert.equal((await readdir(path.join(releaseRoot, 'versions'))).length, 2);
+  await rm(second.folder, { recursive: true });
+  await assert.rejects(verifyReleaseStore(releaseRoot), /versión ausente/);
 });
 
 test('rechaza copias alteradas sin cambiar la versión activa', async t => {

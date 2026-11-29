@@ -12,6 +12,7 @@
     "stage:verify": "node verify-stage.mjs",
     "release:prepare-approved": "node prepare-approved-release.mjs",
     "release:verify-approved": "node verify-approved-release.mjs",
+    "release:verify-store": "node verify-release-store.mjs",
     "release:rehearse": "node rehearse-release.mjs",
     "release:backup": "node backup-release.mjs",
     "start": "node private-server.mjs",
