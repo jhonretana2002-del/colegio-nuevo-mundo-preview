@@ -46,6 +46,19 @@ node scripts/servir-vista-previa.mjs C:\ruta\absoluta\a\vista-colegio 4873
 
 Abrir `http://127.0.0.1:4873/colegio-nuevo-mundo-preview/`. El servidor local escucha solo en el equipo del operador. La carpeta generada contiene únicamente archivos públicos; no contiene contraseñas ni secretos. En el panel privado, una revisión aprobada muestra **Ver páginas en vista previa**. La API prepara otra copia en `PREVIEW_ROOT` y la sirve bajo `/api/site-preview/`, con sesión obligatoria para cada recurso y acceso solo a la revisión aprobada vigente. Esta copia no cambia la página pública. Faltan publicación, reversión y despliegue con medios procesados. La prueba automatizada compara las páginas generadas con las actuales ignorando únicamente las diferencias de salto de línea de Windows. No se ha probado esta operación con MariaDB real.
 
+## Ensayo local de versiones y restauración
+
+Una copia ya preparada con `stage-preview.mjs` y su `stage-manifest.json` puede guardarse como versión en otra carpeta **fuera del repositorio**. El identificador es el SHA-256 del manifiesto. `preparar` comprueba todos los archivos antes y después de copiarlos; repetirlo con la misma copia reutiliza la versión íntegra. `activar` cambia únicamente el puntero local `active.json`, conserva la versión anterior y verifica la elegida. `restaurar` vuelve a la versión anterior; `estado` comprueba la integridad de la activa. Las rutas deben ser absolutas y las carpetas de copia y versiones deben estar separadas:
+
+```powershell
+node backend/rehearse-release.mjs preparar C:\ruta\absoluta\a\vista-colegio C:\ruta\absoluta\a\versiones-colegio
+node backend/rehearse-release.mjs activar C:\ruta\absoluta\a\versiones-colegio ID_DEVUELTO_AL_PREPARAR
+node backend/rehearse-release.mjs estado C:\ruta\absoluta\a\versiones-colegio
+node backend/rehearse-release.mjs restaurar C:\ruta\absoluta\a\versiones-colegio
+```
+
+El archivo `active.json` **solo registra el ensayo**: el servidor público todavía no lo lee. Este comando no publica en GitHub Pages ni cambia la revisión publicada en MariaDB. Antes de un despliegue real faltan definir el hosting, conectar el puntero al servicio que sirve las páginas, autorizar la publicación desde una revisión aprobada y probar respaldo y restauración en ese entorno. Si aparece `.activation.lock` por un proceso interrumpido, verificar que no haya otra activación en curso antes de retirarlo manualmente.
+
 ## Identidad y sesiones
 
 `auth-store.mjs` prepara contraseñas con `scrypt` y sal individual, sesiones de ocho horas con token aleatorio de 256 bits y almacenamiento exclusivo de su hash. `readSession` obtiene la identidad y el rol desde la base; nunca se aceptan esos valores enviados por el navegador. Admin debe tener un secreto TOTP configurado y presentar un código de seis dígitos; las cuentas Moderador también lo requieren cuando tienen un secreto configurado. Los secretos se cifran con AES-256-GCM, y cada código aceptado queda marcado en una transacción junto con la nueva sesión. La clave de cifrado requiere respaldo seguro y rotación planificada.

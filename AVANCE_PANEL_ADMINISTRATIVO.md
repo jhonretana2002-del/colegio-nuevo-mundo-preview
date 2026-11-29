@@ -78,6 +78,7 @@ Estado: completada en el repositorio y en pruebas locales. La instalación priva
 
 ## Fase 3: publicación y entrega
 
+- [x] Ensayar fuera del repositorio la preparación de versiones verificadas, activación por puntero y restauración de la versión anterior. El comando local comprueba el manifiesto de la copia y bloquea activaciones simultáneas. Evidencia: `backend/release-store.mjs`, `backend/rehearse-release.mjs` y pruebas. No cambia el hosting ni equivale a publicar una revisión.
 - [ ] Definir el servidor privado, el hosting, la base MariaDB y el mecanismo de despliegue, y confirmar el acceso operativo.
 - [ ] Conectar MariaDB real como último tramo de integración: ejecutar migraciones, crear Admin, importar o actualizar contenido y repetir pruebas de permisos, MFA, revisión y guardado con datos de prueba y respaldo.
 - [ ] Definir y ensayar el procedimiento supervisado de recuperación cuando la única cuenta Admin pierda acceso.
