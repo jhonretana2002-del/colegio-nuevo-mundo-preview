@@ -33,7 +33,9 @@ function addMediaOption(select,item){
 }
 function previewUrl(item){return item?.previewUrl??(item?original.basePath+item.storageKey:null);}
 function mediaHelp(path){
- if(path.endsWith('.archivo'))return 'Video MP4 de hasta 100 MB. Revise la reproducción antes de aprobar.';
+ if(path==='paginas.navegacion.imagen')return 'Logotipo del encabezado y pie de página. Use una imagen con el emblema completo y revise su tamaño antes de aprobar.';
+ if(path==='inicio.matricula.imagen')return 'Imagen para el fondo de matrícula. Prefiera una foto horizontal y revise el texto sobre ella antes de aprobar.';
+ if(path.endsWith('.archivo'))return 'Video MP4 con imagen H.264, de hasta 100 MB. Revise la reproducción antes de aprobar.';
  if(path.endsWith('.poster'))return 'Imagen horizontal para la portada, preferiblemente de proporción 16:9.';
  if(path.includes('.acompanamiento.'))return 'Imagen vertical para el bloque de acompañamiento.';
  if(path.includes('.tarjetas.')||path.startsWith('galeria.'))return 'Imagen horizontal. Revise el encuadre de la tarjeta o galería.';

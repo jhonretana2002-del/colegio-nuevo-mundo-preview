@@ -31,7 +31,7 @@ const TITLES = {
 };
 const SECTION_TITLES = {
   titulo: 'Mensaje principal',
-  video: 'Video de portada', introduccion: 'Presentación de portada', tarjetas: 'Tarjetas de oferta',
+  video: 'Video de portada', matricula: 'Fondo de matrícula', introduccion: 'Presentación de portada', tarjetas: 'Tarjetas de oferta',
   acompanamiento: 'Acompañamiento', valores: 'Valores', beneficios: 'Beneficios',
   servicios: 'Servicios', galeria: 'Galería de fotos', oferta: 'Áreas educativas',
   propuesta: 'Nuestra propuesta', horarioInstitucional: 'Horario del colegio',
@@ -47,7 +47,7 @@ const OBJECT_TEMPLATES = {
   horarioAdministrativo: [{ dias: '', horas: '' }],
 };
 const PAGE_LABELS = {
-  aviso: 'Aviso de vista previa', saltarEnlace: 'Enlace para saltar al contenido', menuBoton: 'Botón del menú',
+  aviso: 'Aviso de vista previa', imagen: 'Logotipo del colegio', saltarEnlace: 'Enlace para saltar al contenido', menuBoton: 'Botón del menú',
   marcaColegio: 'Primera línea junto al logotipo', marcaNombre: 'Nombre junto al logotipo', marcaPais: 'País junto al logotipo',
   marcaAria: 'Descripción accesible del logotipo', navAria: 'Descripción accesible del menú', consultarTemaEnlace: 'Enlace para consultar un tema',
   inicioEnlace: 'Inicio', ofertaEnlace: 'Oferta educativa', admisionesEnlace: 'Admisiones', contactoEnlace: 'Contacto', noticiasEnlace: 'Noticias',
@@ -141,6 +141,7 @@ function labelFor(path, content) {
   const key = parts.at(-1);
   if (path === 'inicio.video.archivo') return 'Video de la portada';
   if (path === 'inicio.video.poster') return 'Imagen fija de la portada';
+  if (path === 'inicio.matricula.imagen') return 'Imagen de fondo de matrícula';
   if (path === 'inicio.acompanamiento.imagen') return 'Imagen de acompañamiento';
   if (parts[0] === 'paginas') return path === 'paginas.pie.aviso' ? 'Aviso del pie de página' : PAGE_LABELS[key] ?? key;
   if (parts.length === 1) return TITLES[key] ?? key;

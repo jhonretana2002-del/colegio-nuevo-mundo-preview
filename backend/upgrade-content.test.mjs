@@ -40,7 +40,7 @@ test('completa campos faltantes sin perder ediciones y conserva la publicación'
   const result = await upgradeContent(db.pool, { actorId });
   assert.equal(result.updated, true);
   assert.deepEqual(result.added, ['paginas.inicio.consultaEnlace', 'paginas.opiniones']);
-  assert.equal(db.revision.schema_version, 13);
+  assert.equal(db.revision.schema_version, 14);
   assert.equal(db.revision.status, 'borrador');
   const updated = JSON.parse(db.revision.payload);
   assert.equal(updated.mision, old.mision);
@@ -68,7 +68,7 @@ test('la versión 4 incorpora textos de Contacto sin reemplazar ediciones anteri
   const updated = JSON.parse(db.revision.payload);
   assert.equal(updated.paginas.contacto.contactoTitulo, 'Escríbanos cuando lo necesite.');
   assert.equal(updated.paginas.contacto.llamarEnlace, source.paginas.contacto.llamarEnlace);
-  assert.equal(db.revision.schema_version, 13);
+  assert.equal(db.revision.schema_version, 14);
 });
 
 test('la versión 8 incorpora la ventana de Lumi sin perder preguntas editadas', async () => {
@@ -81,7 +81,7 @@ test('la versión 8 incorpora la ventana de Lumi sin perder preguntas editadas',
   const updated = JSON.parse(db.revision.payload);
   assert.equal(updated.paginas.lumi.matriculaPregunta, '¿Cómo comienzo el proceso?');
   assert.equal(updated.paginas.lumi.welcome, source.paginas.lumi.welcome);
-  assert.equal(db.revision.schema_version, 13);
+  assert.equal(db.revision.schema_version, 14);
 });
 
 test('la versión 9 agrega avisos de Opiniones sin perder invitaciones editadas', async () => {
@@ -95,7 +95,7 @@ test('la versión 9 agrega avisos de Opiniones sin perder invitaciones editadas'
   assert.ok(result.added.includes('paginas.opiniones.recomendacionSinNotaAviso'));
   const updated = JSON.parse(db.revision.payload);
   assert.equal(updated.paginas.opiniones.invitacionFacebookTitulo, 'Cuéntenos su experiencia.');
-  assert.equal(db.revision.schema_version, 13);
+  assert.equal(db.revision.schema_version, 14);
 });
 
 test('la versión 10 agrega títulos de pestaña y página 404 sin perder textos editados', async () => {
@@ -115,7 +115,7 @@ test('la versión 10 agrega títulos de pestaña y página 404 sin perder textos
   assert.equal(updated.paginas.contacto.titulo, 'Conversemos.');
   assert.equal(updated.paginas.noticias.tituloPestana, source.paginas.noticias.tituloPestana);
   assert.deepEqual(updated.paginas.error404, source.paginas.error404);
-  assert.equal(db.revision.schema_version, 13);
+  assert.equal(db.revision.schema_version, 14);
 });
 
 test('la versión 11 completa la descripción de submenús sin perder nombres editados', async () => {
@@ -128,7 +128,7 @@ test('la versión 11 completa la descripción de submenús sin perder nombres ed
   const updated = JSON.parse(db.revision.payload);
   assert.equal(updated.paginas.navegacion.conocenosEnlace, 'Nuestra institución');
   assert.equal(updated.paginas.navegacion.apartadosAriaPrefijo, 'Apartados de');
-  assert.equal(db.revision.schema_version, 13);
+  assert.equal(db.revision.schema_version, 14);
 });
 
 test('la versión 12 añade Noticias sin perder la presentación editada', async () => {
@@ -141,7 +141,22 @@ test('la versión 12 añade Noticias sin perder la presentación editada', async
   const updated = JSON.parse(db.revision.payload);
   assert.deepEqual(updated.publicaciones, []);
   assert.equal(updated.paginas.noticias.titulo, 'Noticias del colegio.');
-  assert.equal(db.revision.schema_version, 13);
+  assert.equal(db.revision.schema_version, 14);
+});
+
+test('la versión 13 incorpora logotipo y fondo sin perder el nombre editado', async () => {
+  const previous = structuredClone(source);
+  previous.paginas.navegacion.marcaNombre = 'NUEVO MUNDO EDITADO';
+  delete previous.paginas.navegacion.imagen;
+  delete previous.inicio.matricula;
+  const db = fakePool({ content: previous, schemaVersion: 13 });
+  const result = await upgradeContent(db.pool, { actorId });
+  assert.deepEqual(result.added, ['paginas.navegacion.imagen', 'inicio.matricula']);
+  const updated = JSON.parse(db.revision.payload);
+  assert.equal(updated.paginas.navegacion.imagen, 'logo-240.webp');
+  assert.equal(updated.inicio.matricula.imagen, 'assets/portada/matricula-estudiante.webp');
+  assert.equal(updated.paginas.navegacion.marcaNombre, 'NUEVO MUNDO EDITADO');
+  assert.equal(db.revision.schema_version, 14);
 });
 
 test('rechaza cuentas sin Admin, campos desconocidos y versiones futuras', async () => {
@@ -150,7 +165,7 @@ test('rechaza cuentas sin Admin, campos desconocidos y versiones futuras', async
   const unknown = structuredClone(source); unknown.campoInventado = 'dato';
   const bad = fakePool({ content: unknown });
   await assert.rejects(upgradeContent(bad.pool, { actorId }), /revisión manual/);
-  const future = fakePool({ schemaVersion: 14 });
+  const future = fakePool({ schemaVersion: 15 });
   await assert.rejects(upgradeContent(future.pool, { actorId }), /más reciente/);
   assert.equal(bad.calls.includes('rollback'), true);
 });

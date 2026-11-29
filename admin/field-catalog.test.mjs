@@ -44,6 +44,12 @@ test('Moderador solo recibe texto y Admin recibe campos visuales y de estado', (
   assert.ok(admin.some(field => field.path === 'inicio.video.archivo' && field.kind === 'media'));
   assert.equal(admin.find(field => field.path === 'inicio.video.archivo').label, 'Video de la portada');
   assert.equal(admin.find(field => field.path === 'inicio.video.poster').label, 'Imagen fija de la portada');
+  assert.equal(admin.find(field => field.path === 'paginas.navegacion.imagen').label, 'Logotipo del colegio');
+  assert.equal(admin.find(field => field.path === 'paginas.navegacion.imagen').kind, 'media');
+  assert.equal(admin.find(field => field.path === 'inicio.matricula.imagen').label, 'Imagen de fondo de matrícula');
+  assert.equal(admin.find(field => field.path === 'inicio.matricula.imagen').kind, 'media');
+  assert.ok(!moderator.some(field => field.path === 'paginas.navegacion.imagen'));
+  assert.ok(!moderator.some(field => field.path === 'inicio.matricula.imagen'));
   assert.equal(admin.find(field => field.path === 'inicio.acompanamiento.imagen').label, 'Imagen de acompañamiento');
   assert.ok(admin.some(field => field.path === 'galeria.0.imagenGrande' && field.kind === 'media'));
   assert.ok(admin.some(field => field.path === 'admisiones.matriculaAbierta' && field.kind === 'boolean'));

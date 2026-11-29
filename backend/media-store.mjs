@@ -51,6 +51,7 @@ async function validMp4Structure(file, bytes) {
     let first = true;
     let hasData = false;
     let hasVideo = false;
+    let hasAvc = false;
     for await (const box of mp4Boxes(input, 0, bytes, budget)) {
       if (first && (box.type !== 'ftyp' || box.end - box.start < 16)) return false;
       first = false;
@@ -58,18 +59,39 @@ async function validMp4Structure(file, bytes) {
       if (box.type !== 'moov') continue;
       for await (const track of mp4Boxes(input, box.payload, box.end, budget)) {
         if (track.type !== 'trak') continue;
+        let videoTrack = false;
+        let avcTrack = false;
         for await (const child of mp4Boxes(input, track.payload, track.end, budget)) {
           if (child.type !== 'mdia') continue;
           for await (const media of mp4Boxes(input, child.payload, child.end, budget)) {
-            if (media.type !== 'hdlr' || media.end - media.payload < 12) continue;
-            const handler = Buffer.alloc(4);
-            const { bytesRead } = await input.read(handler, 0, 4, media.payload + 8);
-            if (bytesRead === 4 && handler.toString('ascii') === 'vide') hasVideo = true;
+            if (media.type === 'hdlr' && media.end - media.payload >= 12) {
+              const handler = Buffer.alloc(4);
+              const { bytesRead } = await input.read(handler, 0, 4, media.payload + 8);
+              if (bytesRead === 4 && handler.toString('ascii') === 'vide') videoTrack = true;
+            }
+            if (media.type !== 'minf') continue;
+            for await (const info of mp4Boxes(input, media.payload, media.end, budget)) {
+              if (info.type !== 'stbl') continue;
+              for await (const table of mp4Boxes(input, info.payload, info.end, budget)) {
+                if (table.type !== 'stsd' || table.end - table.payload < 16) continue;
+                const count = Buffer.alloc(4);
+                await input.read(count, 0, 4, table.payload + 4);
+                if (count.readUInt32BE(0) !== 1) continue;
+                for await (const sample of mp4Boxes(input, table.payload + 8, table.end, budget)) {
+                  if ((sample.type === 'avc1' || sample.type === 'avc3') && sample.end - sample.payload >= 78) {
+                    for await (const config of mp4Boxes(input, sample.payload + 78, sample.end, budget)) {
+                      if (config.type === 'avcC' && config.end - config.payload >= 7) avcTrack = true;
+                    }
+                  }
+                }
+              }
+            }
           }
         }
+        if (videoTrack) { hasVideo = true; hasAvc ||= avcTrack; }
       }
     }
-    return !first && hasData && hasVideo;
+    return !first && hasData && hasVideo && hasAvc;
   } catch { return false; }
   finally { await input.close(); }
 }
@@ -144,7 +166,7 @@ export async function uploadMedia(pool, request, { actorId, role, mediaRoot }) {
         .webp({ quality: 72 }).toBuffer({ resolveWithObject: true });
       await writeFile(variant, thumbnail.data, { flag: 'wx' });
     } else {
-      if (!(await validMp4Structure(tmp, count))) throw new ContentError('INVALID_MEDIA', 'El video MP4 está incompleto o dañado.');
+      if (!(await validMp4Structure(tmp, count))) throw new ContentError('INVALID_MEDIA', 'El video MP4 está incompleto o dañado, o no usa imagen H.264 compatible.');
       await rename(tmp, final);
     }
     const connection = await pool.getConnection();

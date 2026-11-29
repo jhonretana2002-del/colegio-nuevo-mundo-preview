@@ -9,7 +9,7 @@ import { stagePreview } from './stage-preview.mjs';
 import { createPreviewServer } from '../scripts/servir-vista-previa.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const generated = ['index.html', '404.html', 'institucional-datos.js', 'conocenos/index.html', 'oferta-educativa/index.html', 'vida-en-el-colegio/index.html', 'admisiones/index.html', 'contacto/index.html', 'noticias/index.html'];
+const generated = ['index.html', '404.html', 'institucional-datos.js', 'matricula-portada.css', 'conocenos/index.html', 'oferta-educativa/index.html', 'vida-en-el-colegio/index.html', 'admisiones/index.html', 'contacto/index.html', 'noticias/index.html'];
 const source = JSON.parse(await readFile(path.join(root, 'contenido/colegio.json'), 'utf8'));
 
 async function workspace(t) {
@@ -42,6 +42,17 @@ test('los cambios de texto solo aparecen en la salida aislada', async t => {
   await stagePreview({ content: changed, outputRoot });
   assert.match(await readFile(path.join(outputRoot, 'index.html'), 'utf8'), /Revisión de prueba/);
   assert.deepEqual(await readFile(path.join(root, 'index.html')), current);
+});
+
+test('el logotipo y fondo de matrícula elegidos aparecen en la vista previa', async t => {
+  const folder = await workspace(t);
+  const changed = structuredClone(source);
+  changed.paginas.navegacion.imagen = 'estudiantes-480.webp';
+  changed.inicio.matricula.imagen = 'estudiantes-960.webp';
+  const outputRoot = path.join(folder, 'preview');
+  await stagePreview({ content: changed, outputRoot });
+  assert.match(await readFile(path.join(outputRoot, 'index.html'), 'utf8'), /src="\/colegio-nuevo-mundo-preview\/estudiantes-480.webp"/);
+  assert.match(await readFile(path.join(outputRoot, 'matricula-portada.css'), 'utf8'), /background-image:url\('estudiantes-960.webp'\)/);
 });
 
 test('Noticias genera publicaciones escapadas y conserva el aviso público actual', async t => {

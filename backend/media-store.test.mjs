@@ -16,6 +16,18 @@ function mp4Box(type, payload) {
   payload.copy(box, 8);
   return box;
 }
+function mp4WithVideoFormat(format, configuration = true) {
+  const sample = mp4Box(format, Buffer.concat([Buffer.alloc(78), ...(configuration ? [mp4Box('avcC', Buffer.alloc(7))] : [])]));
+  const count = Buffer.alloc(8);
+  count.writeUInt32BE(1, 4);
+  const table = mp4Box('stbl', mp4Box('stsd', Buffer.concat([count, sample])));
+  const handler = mp4Box('hdlr', Buffer.concat([Buffer.alloc(8), Buffer.from('vide')]));
+  return Buffer.concat([
+    mp4Box('ftyp', Buffer.from('isom0000isom')),
+    mp4Box('moov', mp4Box('trak', mp4Box('mdia', Buffer.concat([handler, mp4Box('minf', table)])))),
+    mp4Box('mdat', Buffer.from('frame-data')),
+  ]);
+}
 const mp4 = Buffer.concat([
   mp4Box('ftyp', Buffer.from('isom0000isom', 'ascii')),
   mp4Box('mdat', Buffer.from('frame-data', 'ascii')),
@@ -111,6 +123,18 @@ test('rechaza MP4 truncado, sin datos o con solo audio antes de registrarlo', as
       mp4Box('mdat', Buffer.from('audio-data')),
     ]);
     await assert.rejects(uploadMedia(db.pool, request(audioOnly, 'video/mp4'), { actorId: 'user-1', role: 'admin', mediaRoot }), /incompleto o dañado/);
+    assert.equal(db.queries.some(item => item.sql.startsWith('INSERT INTO media_assets')), false);
+    assert.deepEqual(await readdir(mediaRoot), []);
+  } finally { await rm(mediaRoot, { recursive: true, force: true }); }
+});
+
+test('rechaza un video sin muestra H.264 y configuración AVC', async () => {
+  const mediaRoot = await mkdtemp(path.join(tmpdir(), 'cnm-media-'));
+  try {
+    const db = fakePool();
+    for (const bytes of [mp4WithVideoFormat('hvc1'), mp4WithVideoFormat('avc1', false)]) {
+      await assert.rejects(uploadMedia(db.pool, request(bytes, 'video/mp4'), { actorId: 'user-1', role: 'admin', mediaRoot }), /H\.264/);
+    }
     assert.equal(db.queries.some(item => item.sql.startsWith('INSERT INTO media_assets')), false);
     assert.deepEqual(await readdir(mediaRoot), []);
   } finally { await rm(mediaRoot, { recursive: true, force: true }); }

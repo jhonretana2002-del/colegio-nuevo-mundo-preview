@@ -6,6 +6,7 @@
   "paginas": {
     "navegacion": {
       "aviso": "Vista previa del sitio · Información sujeta a validación institucional.",
+      "imagen": "logo-240.webp",
       "marcaColegio": "COLEGIO",
       "marcaNombre": "NUEVO MUNDO",
       "marcaPais": "COSTA RICA",
@@ -608,6 +609,9 @@
       "poster": "assets/portada/portada-poster.jpg",
       "fuente": "https://www.pexels.com/video/group-of-people-studying-in-the-library-8199398/",
       "licencia": "https://www.pexels.com/license/"
+    },
+    "matricula": {
+      "imagen": "assets/portada/matricula-estudiante.webp"
     },
     "introduccion": {
       "titulo": "Un nuevo mundo empieza con cada estudiante.",

@@ -57,6 +57,12 @@ test('Admin puede sustituir medios y listas, sin cambiar configuración de despl
   assert.deepEqual(validateContentChange('admin', source, next).rejected, ['basePath']);
 });
 
+test('solo Admin puede reemplazar el logotipo común a todas las páginas', () => {
+  const next = edit(data => { data.paginas.navegacion.imagen = 'estudiantes-480.webp'; data.inicio.matricula.imagen = 'estudiantes-960.webp'; });
+  assert.equal(validateContentChange('admin', source, next).allowed, true);
+  assert.deepEqual(validateContentChange('moderador', source, next).rejected, ['paginas.navegacion.imagen', 'inicio.matricula.imagen']);
+});
+
 test('Admin no puede inyectar propiedades desconocidas ni alterar estructuras fijas', () => {
   const next = edit(data => {
     data.inicio.tarjetas[0].estilo = 'otro';
