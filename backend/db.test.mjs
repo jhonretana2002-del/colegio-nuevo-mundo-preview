@@ -39,3 +39,12 @@ test('los trabajos de publicación registran paquete, hash y versión sin altera
   assert.match(sql, /ADD COLUMN IF NOT EXISTS content_sha256 CHAR\(64\)/);
   assert.match(sql, /ADD COLUMN IF NOT EXISTS document_version BIGINT UNSIGNED/);
 });
+
+test('la recuperación de Admin almacena solo dos hashes vinculados a la cuenta', async () => {
+  const sql = await readFile(new URL('./migrations/007_admin_recovery.sql', import.meta.url), 'utf8');
+  assert.equal(splitStatements(sql).length, 1);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS admin_recovery_codes/);
+  assert.match(sql, /code_hash BINARY\(32\)/);
+  assert.match(sql, /PRIMARY KEY \(user_id, slot\)/);
+  assert.match(sql, /CHECK \(slot IN \(1, 2\)\)/);
+});

@@ -6,6 +6,7 @@
     "db:migrate": "node migrate.mjs",
     "db:first-admin": "node setup-first-admin.mjs",
     "db:manage-accounts": "node manage-accounts.mjs",
+    "db:recover-sole-admin": "node recover-sole-admin.mjs",
     "db:seed": "node seed-content.mjs",
     "db:upgrade-content": "node upgrade-content.mjs",
     "db:cleanup-media": "node cleanup-media.mjs",

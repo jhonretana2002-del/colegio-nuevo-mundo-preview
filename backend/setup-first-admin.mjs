@@ -3,6 +3,7 @@ import { Writable } from 'node:stream';
 import { createDatabasePool } from './db.mjs';
 import { createAccount } from './account-provision.mjs';
 import { base32, enrollmentUri, generateMfaSecret } from './mfa.mjs';
+import { generateRecoveryCodes } from './account-recovery.mjs';
 
 if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('La preparación del primer Admin requiere una terminal privada e interactiva.');
 if (!/^[0-9a-fA-F]{64}$/.test(process.env.MFA_ENCRYPTION_KEY ?? '')) throw new Error('Configure MFA_ENCRYPTION_KEY con 64 caracteres hexadecimales.');
@@ -32,9 +33,12 @@ try {
   process.stdout.write(`${base32(secret)}\n`);
   process.stdout.write(`Enlace de inscripción: ${enrollmentUri(email, secret)}\n`);
   const confirmationCode = (await rl.question('Código de seis dígitos de la aplicación: ')).trim();
-  const account = await createAccount(pool, { email, password, role: 'admin', mfaSecret: secret, confirmationCode, mfaKey: process.env.MFA_ENCRYPTION_KEY });
+  const recoveryCodes = generateRecoveryCodes();
+  const account = await createAccount(pool, { email, password, role: 'admin', mfaSecret: secret, confirmationCode, mfaKey: process.env.MFA_ENCRYPTION_KEY, recoveryCodes });
   process.stdout.write(`\nCuenta Admin creada. ID para importar el contenido: ${account.id}\n`);
-  process.stdout.write('Guarde el ID en un lugar privado y cierre esta terminal para retirar el secreto de la pantalla.\n');
+  process.stdout.write('Códigos de recuperación de un solo uso. Guarde cada uno en un sobre distinto, con custodios diferentes:\n');
+  process.stdout.write(`Custodio A: ${recoveryCodes[0]}\nCustodio B: ${recoveryCodes[1]}\n`);
+  process.stdout.write('Guarde también el ID en un lugar privado y cierre esta terminal para retirar los secretos de la pantalla.\n');
 } finally {
   muted = false;
   rl.close();

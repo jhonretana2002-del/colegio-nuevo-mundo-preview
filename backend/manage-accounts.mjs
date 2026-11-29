@@ -39,6 +39,11 @@ async function main() {
     const confirmationCode = (await rl.question('Código de seis dígitos de esa aplicación: ')).trim();
     return { mfaSecret, confirmationCode };
   }
+  function showRecoveryCodes(codes) {
+    if (!codes) return;
+    process.stdout.write('Códigos nuevos de recuperación de un solo uso. Guarde cada uno en un sobre distinto con custodios diferentes:\n');
+    process.stdout.write(`Custodio A: ${codes[0]}\nCustodio B: ${codes[1]}\n`);
+  }
   const pool = await createDatabasePool();
   try {
     const email = (await rl.question('Correo de la persona Admin que autoriza: ')).trim();
@@ -68,14 +73,17 @@ async function main() {
         const mfa = await newMfa(targetEmail);
         const result = await createAccount(pool, { email: targetEmail, password: targetPassword, role, ...mfa, mfaKey, operatorId });
         process.stdout.write(`Cuenta ${role} creada: ${result.id}\n`);
+        showRecoveryCodes(result.recoveryCodes);
       } else if (action === 'restablecer-clave') {
         const targetPassword = await newPassword();
-        await resetPassword(pool, { userId, newPassword: targetPassword, operatorId, operatorName: email, reason });
+        const result = await resetPassword(pool, { userId, newPassword: targetPassword, operatorId, operatorName: email, reason });
         process.stdout.write('Contraseña restablecida y sesiones anteriores revocadas.\n');
+        showRecoveryCodes(result.recoveryCodes);
       } else {
         const mfa = await newMfa(targetEmail);
-        await replaceMfa(pool, { userId, ...mfa, mfaKey, operatorId, operatorName: email, reason });
+        const result = await replaceMfa(pool, { userId, ...mfa, mfaKey, operatorId, operatorName: email, reason });
         process.stdout.write('MFA reemplazado y sesiones anteriores revocadas.\n');
+        showRecoveryCodes(result.recoveryCodes);
       }
       process.stdout.write('Cierre esta terminal para retirar contraseñas y códigos de la pantalla.\n');
     });

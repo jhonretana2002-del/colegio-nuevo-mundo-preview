@@ -19,15 +19,17 @@ Estas comprobaciones usan contenido y conexiones de prueba. No hubo MariaDB real
 - [x] La confirmación del trabajo requiere una comprobación positiva del despliegue. En la simulación, registra publicación, estado exitoso y auditoría juntos; una revisión obsoleta o un fallo de auditoría revierte la transacción.
 - [x] Un trabajo iniciado no se cierra como fallido sin comprobar la revisión pública anterior y su hash; una revisión pública que cambió durante la comprobación cancela el cierre. Una solicitud pendiente sí puede cancelarse.
 - [x] El ensayo local activa un paquete nuevo, rechaza cerrar el trabajo mientras sigue activo y permite registrar el fallo después de restaurar y verificar el paquete anterior. La base de prueba conserva el puntero público anterior.
+- [x] La recuperación simulada de la única cuenta Admin exige dos códigos distintos, dos custodios, MFA nuevo y motivo; rota los códigos, revoca sesiones y audita en una transacción. Códigos erróneos, varios Admin o fallo de auditoría no confirman cambios. La herramienta se niega a ejecutarse sin terminal interactiva.
 - [x] El panel ofrece la solicitud solo a Admin con almacenamiento privado configurado; la ruta HTTP exige sesión y CSRF, prepara el paquete en el servidor y rechaza una versión obsoleta antes de registrar el trabajo. La lectura del estado también se limita a Admin y a la revisión solicitada.
 - [x] El repositorio incluye un flujo de GitHub Actions que ejecuta la suite sin desplegar. La primera ejecución completó correctamente en la rama de desarrollo: `https://github.com/jhonretana2002-del/colegio-nuevo-mundo-preview/actions/runs/46308019505`.
 - [x] El servidor privado y la vista previa rechazan enlaces que salen del área permitida; responden sin interrumpirse ante recursos vacíos, rangos de bytes imposibles y rutas HTTP malformadas.
-- [x] La suite completa pasa: 203 pruebas, 0 fallos.
+- [x] La suite completa pasa: 211 pruebas, 0 fallos.
 
 ## Criterios pendientes antes de publicar
 
 - [ ] Confirmar servidor privado, hosting, rutas de almacenamiento, respaldo operativo y mecanismo que servirá una versión activada.
 - [ ] Conectar MariaDB real al final de la integración y repetir el recorrido con cuentas Admin y Moderador, MFA, medios y una revisión aprobada de prueba.
+- [ ] Entregar los dos códigos de recuperación por separado a responsables del colegio y ensayar el procedimiento supervisado con una base de prueba respaldada.
 - [ ] Probar que una activación confirmada cambia el sitio servido, que un fallo deja visible la versión anterior y que la restauración funciona en el hosting elegido.
 - [ ] Verificar el respaldo y la recuperación de MariaDB y los medios privados, además de los paquetes estáticos.
 - [ ] Obtener la revisión visual, de contenido, accesibilidad y aceptación de responsables del colegio antes de activar la publicación.
