@@ -68,7 +68,9 @@ async function uploadFile(file,path,select,preview){
 }
 function update(){
  $('preview-eyebrow').textContent=draft.inicio.antetitulo;$('preview-title').textContent=draft.inicio.titulo.join('\n');$('preview-description').textContent=draft.inicio.descripcion;
- const n=changes().length;$('state').textContent=n?`${n} ${n===1?"campo modificado":"campos modificados"} · sin guardar`:(privateMode?'Borrador de trabajo · sin cambios':'Contenido original · sin cambios');$('undo').disabled=!undo;
+ const n=changes().length;const message=n?`${n} ${n===1?"campo modificado":"campos modificados"} · sin guardar`:(privateMode?'Borrador de trabajo · sin cambios':'Contenido original · sin cambios');
+ if($('state').textContent!==message)$('state').textContent=message;
+ $('undo').disabled=!undo;
  renderWorkflow();
 }
 function renderWorkflow(){
@@ -135,7 +137,7 @@ function renderPublishedDiff(){
   const box=make('div',undefined,'published-change');box.append(make('strong',name),make('p','Página pública: '+describe(change.before)),make('p','Versión guardada: '+describe(change.after)));
   if(mediaChanged){
    const item=availableMedia.find(media=>media.storageKey===change.after);
-   if(item){const preview=make(item.mimeType==='video/mp4'?'video':'img');preview.className='asset-preview';preview.src=previewUrl(item);if(preview.tagName==='VIDEO')preview.controls=true;else preview.alt=`Vista de ${name}`;box.append(preview);}
+   if(item){const preview=make(item.mimeType==='video/mp4'?'video':'img');preview.className='asset-preview';preview.src=previewUrl(item);if(preview.tagName==='VIDEO'){preview.controls=true;preview.setAttribute('aria-label',`Vista de ${name}`);}else preview.alt=`Vista de ${name}`;box.append(preview);}
   }
   if(field){const open=make('button','Ver en el editor');open.type='button';open.addEventListener('click',()=>{active=GROUPS.findIndex(group=>group.id===field.group);render(field.section);$('field-'+path.replaceAll('.','-'))?.focus();});box.append(open);}
   list.append(box);
@@ -199,9 +201,10 @@ function render(focusSection=null){
    $('review').hidden=true;update();
   });box.append(lab,input);
   if(kind==='media'){
-   box.append(make('small',mediaHelp(path)));
-   const preview=make(path.endsWith('.archivo')?'video':'img');preview.className='asset-preview';preview.alt=label;
-   if(preview.tagName==='VIDEO'){preview.controls=true;preview.preload='metadata';}
+   const help=make('small',mediaHelp(path));help.id=id+'-help';input.setAttribute('aria-describedby',help.id);box.append(help);
+   const preview=make(path.endsWith('.archivo')?'video':'img');preview.className='asset-preview';
+   if(preview.tagName==='VIDEO'){preview.controls=true;preview.preload='metadata';preview.setAttribute('aria-label',`Vista previa: ${label}`);}
+   else preview.alt=label;
    const selected=availableMedia.find(item=>item.storageKey===value);
    if(selected)preview.src=previewUrl(selected);
    input.addEventListener('change',()=>{const chosen=availableMedia.find(item=>item.storageKey===input.value);if(chosen)preview.src=previewUrl(chosen);else preview.removeAttribute('src');});
@@ -213,7 +216,7 @@ function render(focusSection=null){
     uploadLabel.append(upload);box.append(uploadLabel);
    }
   }
-  if(kind==='number')box.append(make('small','Vacío: pendiente. Cero: sin costo.'));
+  if(kind==='number'){const help=make('small','Vacío: pendiente. Cero: sin costo.');help.id=id+'-help';input.setAttribute('aria-describedby',help.id);box.append(help);}
   target.append(box);
  });
 }
@@ -262,7 +265,7 @@ async function loadContent(){
  await loadRevisions();
  await loadPublicationStatus();
 }
-function showLogin(){csrfToken=null;documentId=null;version=null;revisionId=null;revisionStatus=null;reviewReason=null;published=null;canSubmit=false;publicationAvailable=false;publicationRequested=false;$('workspace').hidden=true;$('login').hidden=false;$('state').textContent='Inicie sesión para editar el contenido.';}
+function showLogin(){csrfToken=null;documentId=null;version=null;revisionId=null;revisionStatus=null;reviewReason=null;published=null;canSubmit=false;publicationAvailable=false;publicationRequested=false;$('workspace').hidden=true;$('login').hidden=false;$('state').textContent='Inicie sesión para editar el contenido.';$('login-email').focus();}
 function configurePrivate(identityRole, canRequestPublication=false){
  privateMode=true;role=identityRole;publicationAvailable=identityRole==='admin'&&canRequestPublication;$('login').hidden=true;$('notice').textContent='Sus cambios se guardan como borrador. Revisar o aprobar no modifica todavía la página pública.';
  $('connection-title').textContent=`Sesión: ${role==='admin'?'Admin':'Moderador'}`;

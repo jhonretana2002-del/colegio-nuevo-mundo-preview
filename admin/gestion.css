@@ -11,3 +11,4 @@
 #preview-approved{display:inline-block;margin-top:8px;padding:11px 16px;border:1px solid var(--navy);border-radius:4px;background:var(--navy);color:#fff;text-decoration:none;font-size:12px}
 #publication-box{margin-top:18px;padding:14px 16px;background:#edf3fa;border:1px solid var(--line);border-radius:5px}#publication-box p{margin:0 0 8px}#publication-status{margin:10px 0 0!important;color:var(--ink)!important;font-weight:650}
 .news-tools{padding:15px 17px;margin-bottom:16px;background:#edf3fa;border:1px solid var(--line);border-radius:5px}.news-tools p{margin:0 0 10px;font-size:12px}.news-tools button{background:var(--navy);color:#fff}.editor-group>button{margin:0 0 16px}
+button,#preview-approved{font-size:14px}#state{font-size:13px}.field label,.login label{font-size:14px}.field small,.preview small,.connection,#section-description,#workflow p,#review>p,#published-diff>p,#revision-history>p,#revision-history li,.news-tools p{font-size:13px}
