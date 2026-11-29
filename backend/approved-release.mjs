@@ -1,16 +1,16 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { getWorking } from './content-store.mjs';
 import { mediaKeys, stagePreview } from './stage-preview.mjs';
-import { prepareRelease } from './release-store.mjs';
+import { prepareRelease, verifyPreparedRelease } from './release-store.mjs';
 import { ContentError } from './content-store.mjs';
 
 function approved(revision) {
   if (!revision || revision.status !== 'aprobado') {
     throw new ContentError('CONFLICT', 'La revisión actual debe estar aprobada antes de preparar una versión pública.');
   }
-  if (!/^[0-9a-f-]{36}$/.test(revision.revisionId ?? '')) {
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(revision.revisionId ?? '')) {
     throw new ContentError('CONFLICT', 'El identificador de la revisión aprobada es inválido.');
   }
   return revision;
@@ -37,18 +37,29 @@ export async function prepareApprovedRelease({ pool, mediaRoot, releaseRoot, loa
   buildStage = stagePreview, storeRelease = prepareRelease }) {
   if (!pool || !path.isAbsolute(releaseRoot ?? '')) throw new Error('Se requieren MariaDB y una carpeta absoluta de versiones.');
   const first = approved(await loadWorking(pool));
+  const sourceRevision = { documentId: first.documentId, revisionId: first.revisionId, version: first.version };
   const workspace = await mkdtemp(path.join(tmpdir(), 'cnm-publicacion-'));
   const stageRoot = path.join(workspace, 'sitio');
   try {
     const records = await mediaRecords(pool, first.content);
-    await buildStage({ content: first.content, outputRoot: stageRoot, mediaRoot, mediaRecords: records });
+    await buildStage({ content: first.content, outputRoot: stageRoot, mediaRoot, mediaRecords: records, sourceRevision });
     await assertCurrent(pool, loadWorking, first);
     const release = await storeRelease({ stageRoot, releaseRoot });
     await assertCurrent(pool, loadWorking, first);
-    const manifest = JSON.parse(await readFile(path.join(release.folder, 'stage-manifest.json'), 'utf8'));
+    const manifest = await verifyPreparedRelease(releaseRoot, release.releaseId, first.content, sourceRevision);
+    await assertCurrent(pool, loadWorking, first);
     return { documentId: first.documentId, revisionId: first.revisionId, version: first.version,
       releaseId: release.releaseId, contentSha256: manifest.contentSha256, existing: release.existing };
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }
+}
+
+export async function verifyApprovedRelease({ pool, releaseRoot, releaseId, loadWorking = getWorking }) {
+  if (!pool || !path.isAbsolute(releaseRoot ?? '')) throw new Error('Se requieren MariaDB y una carpeta absoluta de versiones.');
+  const revision = approved(await loadWorking(pool));
+  const sourceRevision = { documentId: revision.documentId, revisionId: revision.revisionId, version: revision.version };
+  const result = await verifyPreparedRelease(releaseRoot, releaseId, revision.content, sourceRevision);
+  await assertCurrent(pool, loadWorking, revision);
+  return result;
 }

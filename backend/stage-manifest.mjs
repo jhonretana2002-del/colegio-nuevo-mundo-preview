@@ -4,6 +4,15 @@ import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const NAME = 'stage-manifest.json';
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function validSource(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) &&
+    Object.keys(value).sort().join(',') === 'documentId,revisionId,version' &&
+    typeof value.documentId === 'string' && typeof value.revisionId === 'string' &&
+    uuid.test(value.documentId) && uuid.test(value.revisionId) &&
+    typeof value.version === 'string' && /^(0|[1-9]\d*)$/.test(value.version);
+}
 
 async function inventory(root, directory = root) {
   const files = [];
@@ -25,19 +34,37 @@ async function digest(file) {
   return { bytes, sha256: hash.digest('hex') };
 }
 
-export async function writeStageManifest(root, content) {
+export async function writeStageManifest(root, content, sourceRevision = null, outputBasePath = null) {
+  if (sourceRevision !== null && !validSource(sourceRevision)) throw new Error('El origen de la revisión es inválido.');
+  if (sourceRevision !== null && !/^\/[a-zA-Z0-9/_-]+\/$/.test(outputBasePath ?? '')) {
+    throw new Error('La ruta de salida de la revisión es inválida.');
+  }
   const files = [];
   for (const item of await inventory(root)) files.push({ path: item.relative, ...await digest(item.file) });
   const contentSha256 = createHash('sha256').update(JSON.stringify(content)).digest('hex');
-  const manifest = { format: 1, contentSha256, files };
+  const manifest = sourceRevision === null ? { format: 1, contentSha256, files } :
+    { format: 2, sourceRevision, outputBasePath, contentSha256, files };
   await writeFile(path.join(root, NAME), JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' });
   return manifest;
 }
 
-export async function verifyStageManifest(root, content = null) {
+export async function verifyStageManifest(root, content = null, expectedSource = null, expectedBasePath = null) {
   const manifest = JSON.parse(await readFile(path.join(root, NAME), 'utf8'));
-  if (manifest.format !== 1 || !Array.isArray(manifest.files) || !/^[0-9a-f]{64}$/.test(manifest.contentSha256)) {
+  if (![1, 2].includes(manifest.format) || !Array.isArray(manifest.files) ||
+      !/^[0-9a-f]{64}$/.test(manifest.contentSha256) ||
+      (manifest.format === 2 && (!validSource(manifest.sourceRevision) ||
+        !/^\/[a-zA-Z0-9/_-]+\/$/.test(manifest.outputBasePath ?? ''))) ||
+      (manifest.format === 1 && (manifest.sourceRevision !== undefined || manifest.outputBasePath !== undefined))) {
     throw new Error('El manifiesto de la copia es inválido.');
+  }
+  if (expectedSource !== null && (!validSource(expectedSource) ||
+      manifest.sourceRevision?.documentId !== expectedSource.documentId ||
+      manifest.sourceRevision?.revisionId !== expectedSource.revisionId ||
+      manifest.sourceRevision?.version !== expectedSource.version)) {
+    throw new Error('La copia no corresponde a la revisión aprobada esperada.');
+  }
+  if (expectedBasePath !== null && manifest.outputBasePath !== expectedBasePath) {
+    throw new Error('La copia no usa la ruta pública esperada.');
   }
   if (content !== null && createHash('sha256').update(JSON.stringify(content)).digest('hex') !== manifest.contentSha256) {
     throw new Error('La copia no corresponde al contenido aprobado.');
@@ -53,5 +80,6 @@ export async function verifyStageManifest(root, content = null) {
       throw new Error(`Archivo alterado o incompleto: ${expected.path}`);
     }
   }
-  return { files: actual.length, contentSha256: manifest.contentSha256 };
+  return { files: actual.length, contentSha256: manifest.contentSha256,
+    sourceRevision: manifest.sourceRevision ?? null, outputBasePath: manifest.outputBasePath ?? null };
 }

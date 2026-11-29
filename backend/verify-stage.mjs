@@ -7,3 +7,6 @@ if (!path.isAbsolute(folder ?? '') || process.argv.length !== 3) {
 }
 const result = await verifyStageManifest(folder);
 console.log(`Copia íntegra: ${result.files} archivos. Contenido SHA-256: ${result.contentSha256}.`);
+if (result.sourceRevision) {
+  console.log(`Origen: revisión ${result.sourceRevision.revisionId}, versión de lectura ${result.sourceRevision.version}, ruta ${result.outputBasePath}.`);
+}

@@ -39,7 +39,8 @@ async function copyUploaded(content, mediaRoot, outputRoot, mediaRecords) {
   }
 }
 
-export async function stagePreview({ content, outputRoot, mediaRoot, mediaRecords = [], templateRoot = sourceRoot, previewBasePath = null }) {
+export async function stagePreview({ content, outputRoot, mediaRoot, mediaRecords = [], templateRoot = sourceRoot,
+  previewBasePath = null, sourceRevision = null }) {
   if (!content || !path.isAbsolute(outputRoot ?? '')) throw new Error('Se requiere contenido y una carpeta de destino absoluta.');
   if (previewBasePath !== null && !/^\/[a-zA-Z0-9/_-]+\/$/.test(previewBasePath)) throw new Error('El prefijo privado de vista previa es inválido.');
   const errors = [...validateContentShape(reference, content), ...validateDraft(content),
@@ -62,8 +63,8 @@ export async function stagePreview({ content, outputRoot, mediaRoot, mediaRecord
     await copyUploaded(content, mediaRoot, temporary, mediaRecords);
     for (const key of mediaReferences(content)) await access(path.join(temporary, key));
     await generateSite(previewBasePath === null ? content : { ...content, basePath: previewBasePath }, { outputRoot: temporary, resourceRoot: temporary });
-    await writeStageManifest(temporary, content);
-    await verifyStageManifest(temporary, content);
+    await writeStageManifest(temporary, content, sourceRevision, previewBasePath ?? content.basePath);
+    await verifyStageManifest(temporary, content, sourceRevision, sourceRevision ? previewBasePath ?? content.basePath : null);
     await rename(temporary, destination);
     return { outputRoot: destination, uploadedMedia: mediaKeys(content).length };
   } catch (error) {
@@ -83,7 +84,8 @@ async function main() {
     const [mediaRecords] = keys.length
       ? await pool.execute(`SELECT storage_key, checksum_sha256 FROM media_assets WHERE storage_key IN (${keys.map(() => '?').join(',')})`, keys)
       : [[]];
-    const result = await stagePreview({ content: revision.content, outputRoot: destination, mediaRoot: process.env.MEDIA_ROOT, mediaRecords });
+    const result = await stagePreview({ content: revision.content, outputRoot: destination, mediaRoot: process.env.MEDIA_ROOT,
+      mediaRecords, sourceRevision: { documentId: revision.documentId, revisionId: revision.revisionId, version: revision.version } });
     console.log(`Vista previa de la revisión ${revision.revisionId} preparada en ${result.outputRoot}. Medios cargados: ${result.uploadedMedia}.`);
   } finally { await pool.end(); }
 }

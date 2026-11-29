@@ -50,6 +50,15 @@ test('el manifiesto detecta alteraciones y contenido distinto antes de publicar'
   await assert.rejects(verifyStageManifest(outputRoot, source), /alterado o incompleto/);
 });
 
+test('el manifiesto sin procedencia no se acepta como paquete de una revisión aprobada', async t => {
+  const folder = await workspace(t);
+  const outputRoot = path.join(folder, 'preview');
+  await stagePreview({ content: source, outputRoot });
+  const expected = { documentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    revisionId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', version: '1' };
+  await assert.rejects(verifyStageManifest(outputRoot, source, expected), /revisión aprobada/);
+});
+
 test('los cambios de texto solo aparecen en la salida aislada', async t => {
   const folder = await workspace(t);
   const outputRoot = path.join(folder, 'preview');
