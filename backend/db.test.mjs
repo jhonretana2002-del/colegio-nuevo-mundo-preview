@@ -31,3 +31,11 @@ test('decisiones de revisión quedan vinculadas a revisión y responsable', asyn
   assert.match(sql, /FOREIGN KEY \(document_id, revision_id\)/);
   assert.match(sql, /FOREIGN KEY \(reviewer_id\)/);
 });
+
+test('los trabajos de publicación registran paquete, hash y versión sin alterar la migración inicial', async () => {
+  const sql = await readFile(new URL('./migrations/006_publish_package.sql', import.meta.url), 'utf8');
+  assert.equal(splitStatements(sql).length, 1);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS release_id CHAR\(64\)/);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS content_sha256 CHAR\(64\)/);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS document_version BIGINT UNSIGNED/);
+});

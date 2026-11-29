@@ -23,6 +23,8 @@ Las migraciones usan un bloqueo de base de datos, checksum e identificadores de 
 - `media_assets` y `media_variants`: metadatos y rutas de archivos en almacenamiento externo. Los binarios no van en MariaDB.
 - `audit_events` y `publish_jobs`: trazabilidad y resultado de despliegues.
 
+La migración `006_publish_package.sql` añade a cada trabajo el ID SHA-256 del paquete, el hash del contenido y la versión de lectura. `publication-request.mjs` prepara el registro de una solicitud: exige rol Admin, verifica el paquete contra la revisión aprobada vigente y vuelve a comprobar versión, revisión y contenido dentro de una transacción antes de insertar el trabajo y su auditoría. Repetir la misma solicitud pendiente devuelve su ID; una solicitud distinta en curso produce conflicto. **No hay todavía un trabajador de despliegue ni una ruta del panel que invoque esta operación**. El futuro trabajador deberá volver a verificar el paquete inmediatamente antes de activarlo y confirmar el resultado en el hosting antes de mover `content_publications`.
+
 `admin_mfa_state` guarda el último intervalo TOTP aceptado para impedir reutilizar un código. Las claves UUID se generan en la aplicación. Los tiempos se escriben en UTC. La API debe comprobar que solo Admin apruebe, publique o cambie medios; MariaDB no sustituye la autorización de servidor. Antes de producción faltan respaldo, ensayo con MariaDB real y despliegue de revisiones aprobadas.
 
 ## Borradores
