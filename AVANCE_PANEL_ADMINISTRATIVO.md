@@ -78,6 +78,8 @@ Estado: completada en el repositorio y en pruebas locales. La instalación priva
 
 ## Fase 3: publicación y entrega
 
+La meta es dejar el código listo para instalar **antes** de conectar el servidor y MariaDB reales. Los criterios de esa entrega están en `LISTA_PARA_INSTALAR.md`; la elección posterior del proveedor solo debe aportar configuración, rutas y credenciales privadas.
+
 - [x] Ensayar fuera del repositorio la preparación de versiones verificadas, activación por puntero y restauración de la versión anterior. El comando local comprueba el manifiesto de la copia y bloquea activaciones simultáneas. Evidencia: `backend/release-store.mjs`, `backend/rehearse-release.mjs` y pruebas. No cambia el hosting ni equivale a publicar una revisión.
 - [x] Preparar, sin activarla, una versión pública a partir de la revisión aprobada vigente: comprobar medios, generar páginas con las rutas públicas, verificar el paquete y detenerse si la revisión cambió durante la operación. Evidencia: `backend/approved-release.mjs`, `backend/prepare-approved-release.mjs` y pruebas. Su ejecución con MariaDB real queda para el último tramo.
 - [x] Preparar el registro transaccional de una solicitud de publicación: solo Admin, paquete íntegro vinculado a la revisión aprobada, control de versión, deduplicación y auditoría. Evidencia: `backend/publication-request.mjs`, migración `006_publish_package.sql` y pruebas. No mueve la publicación.

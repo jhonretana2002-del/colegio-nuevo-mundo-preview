@@ -2,7 +2,7 @@
 
 Visualización del diseño: https://jhonretana2002-del.github.io/colegio-nuevo-mundo-preview/
 
-Este repositorio contiene solo la exportación estática de demostración. El proyecto completo permanece privado. La vista incluye portada, diseño de noticias vacío y recursos gráficos; el panel y la publicación de noticias requieren el servidor de la aplicación y no funcionan en GitHub Pages. No se incluyen bases de datos, cuentas, claves o publicaciones de prueba.
+La rama `main` muestra la exportación estática de demostración. La rama `codex/admin-permisos-contenido` contiene además el desarrollo del panel administrativo, la API privada, migraciones, herramientas de publicación y pruebas. El panel operativo necesita un servidor y MariaDB; GitHub Pages solo muestra la vista previa estática. No se incluyen bases de datos, cuentas ni claves reales.
 
 La información institucional y la restauración del escudo están sujetas a validación. La demostración solicita no indexación y no representa el lanzamiento oficial.
 
@@ -12,7 +12,7 @@ El inicio incluye una portada audiovisual de ancho completo, presentación breve
 
 El acceso `/admin/` incluye un prototipo para preparar, revisar y descargar borradores de contenido en GitHub Pages. Su conexión con la API privada para autenticación, guardado, revisión con devolución motivada e historial está preparada en `backend/`, pero aún no se ha desplegado ni probado con MariaDB real. No publica cambios. Consultar `GUIA_GESTION_CONTENIDOS.md` para los campos disponibles y la validación institucional pendiente.
 
-La fase 1 del panel queda concluida en código y pruebas locales. Conforme al orden elegido para el proyecto, la conexión a MariaDB y al servidor se hará en la fase final, después de completar la edición del contenido. Consultar `AVANCE_PANEL_ADMINISTRATIVO.md` para las tareas y evidencias por fase.
+Las fases 1 y 2 del panel están concluidas en código y pruebas locales. La fase 3 aún necesita el mecanismo definitivo de despliegue y la verificación final. La conexión a MariaDB real se hará como último paso técnico de la instalación. Consultar `AVANCE_PANEL_ADMINISTRATIVO.md` para las tareas y `LISTA_PARA_INSTALAR.md` para los criterios que deben quedar completos antes de subir el proyecto al servidor.
 
 ## Lumi
 
