@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createDatabasePool } from './db.mjs';
 import { activateRelease, readActiveRelease, restorePreviousRelease, verifyActiveRelease } from './release-store.mjs';
 import { startPublicationJob, completePublicationJob, failPublicationJob } from './publication-jobs.mjs';
+import { publicLocation } from './public-location.mjs';
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -10,12 +11,8 @@ export function publicationWorkerConfig(env = process.env) {
   if (!path.isAbsolute(env.RELEASE_ROOT ?? '') || !uuid.test(env.PUBLICATION_JOB_ID ?? '')) {
     throw new Error('Configure RELEASE_ROOT absoluto y PUBLICATION_JOB_ID.');
   }
-  const baseUrl = new URL(env.PUBLIC_SITE_URL ?? '');
-  if (baseUrl.protocol !== 'https:' || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash ||
-      !/^\/[a-zA-Z0-9/_-]+\/$/.test(baseUrl.pathname)) {
-    throw new Error('PUBLIC_SITE_URL debe ser la dirección HTTPS pública con ruta final / y sin parámetros.');
-  }
-  return { releaseRoot: env.RELEASE_ROOT, jobId: env.PUBLICATION_JOB_ID, publicBaseUrl: baseUrl.href };
+  return { releaseRoot: env.RELEASE_ROOT, jobId: env.PUBLICATION_JOB_ID,
+    publicBaseUrl: publicLocation(env.PUBLIC_SITE_URL ?? '').publicUrl };
 }
 
 export async function verifyPublicProof(publicBaseUrl, expected, { fetchSite = fetch, timeoutMs = 15000 } = {}) {

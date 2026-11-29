@@ -5,6 +5,7 @@ import path from 'node:path';
 
 const NAME = 'stage-manifest.json';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+import { publicPathPattern } from './public-location.mjs';
 
 function validSource(value) {
   return value && typeof value === 'object' && !Array.isArray(value) &&
@@ -36,7 +37,7 @@ async function digest(file) {
 
 export async function writeStageManifest(root, content, sourceRevision = null, outputBasePath = null) {
   if (sourceRevision !== null && !validSource(sourceRevision)) throw new Error('El origen de la revisión es inválido.');
-  if (sourceRevision !== null && !/^\/[a-zA-Z0-9/_-]+\/$/.test(outputBasePath ?? '')) {
+  if (sourceRevision !== null && !publicPathPattern.test(outputBasePath ?? '')) {
     throw new Error('La ruta de salida de la revisión es inválida.');
   }
   const files = [];
@@ -53,7 +54,7 @@ export async function verifyStageManifest(root, content = null, expectedSource =
   if (![1, 2].includes(manifest.format) || !Array.isArray(manifest.files) ||
       !/^[0-9a-f]{64}$/.test(manifest.contentSha256) ||
       (manifest.format === 2 && (!validSource(manifest.sourceRevision) ||
-        !/^\/[a-zA-Z0-9/_-]+\/$/.test(manifest.outputBasePath ?? ''))) ||
+        !publicPathPattern.test(manifest.outputBasePath ?? ''))) ||
       (manifest.format === 1 && (manifest.sourceRevision !== undefined || manifest.outputBasePath !== undefined))) {
     throw new Error('El manifiesto de la copia es inválido.');
   }

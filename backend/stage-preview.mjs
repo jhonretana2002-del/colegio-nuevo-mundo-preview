@@ -11,6 +11,7 @@ import { mediaReferences, uploadedMediaKeys } from '../lib/media-usage.mjs';
 import { createDatabasePool } from './db.mjs';
 import { getWorking } from './content-store.mjs';
 import { writeStageManifest, verifyStageManifest } from './stage-manifest.mjs';
+import { publicLocation } from './public-location.mjs';
 
 const sourceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicFile = /\.(?:css|js|webp|jpg|jpeg|png|svg|ico)$/i;
@@ -40,9 +41,12 @@ async function copyUploaded(content, mediaRoot, outputRoot, mediaRecords) {
 }
 
 export async function stagePreview({ content, outputRoot, mediaRoot, mediaRecords = [], templateRoot = sourceRoot,
-  previewBasePath = null, sourceRevision = null }) {
+  previewBasePath = null, outputPublicUrl = null, sourceRevision = null }) {
   if (!content || !path.isAbsolute(outputRoot ?? '')) throw new Error('Se requiere contenido y una carpeta de destino absoluta.');
   if (previewBasePath !== null && !/^\/[a-zA-Z0-9/_-]+\/$/.test(previewBasePath)) throw new Error('El prefijo privado de vista previa es inválido.');
+  if (previewBasePath !== null && outputPublicUrl !== null) throw new Error('Una vista previa privada no puede usar la dirección pública.');
+  const location = outputPublicUrl === null ? null : publicLocation(outputPublicUrl);
+  const outputBasePath = previewBasePath ?? location?.basePath ?? content.basePath;
   const errors = [...validateContentShape(reference, content), ...validateDraft(content),
     ...invalidMediaChanges(content, content, [...staticMedia, ...mediaRecords.map(row => row.storage_key)])];
   if (errors.length) throw new Error(`La revisión aprobada no supera la validación: ${errors.join('; ')}`);
@@ -62,9 +66,10 @@ export async function stagePreview({ content, outputRoot, mediaRoot, mediaRecord
     await cp(path.join(source, 'assets'), path.join(temporary, 'assets'), { recursive: true });
     await copyUploaded(content, mediaRoot, temporary, mediaRecords);
     for (const key of mediaReferences(content)) await access(path.join(temporary, key));
-    await generateSite(previewBasePath === null ? content : { ...content, basePath: previewBasePath }, { outputRoot: temporary, resourceRoot: temporary });
-    await writeStageManifest(temporary, content, sourceRevision, previewBasePath ?? content.basePath);
-    await verifyStageManifest(temporary, content, sourceRevision, sourceRevision ? previewBasePath ?? content.basePath : null);
+    await generateSite({ ...content, basePath: outputBasePath, publicUrl: location?.publicUrl ?? content.publicUrl },
+      { outputRoot: temporary, resourceRoot: temporary });
+    await writeStageManifest(temporary, content, sourceRevision, outputBasePath);
+    await verifyStageManifest(temporary, content, sourceRevision, sourceRevision ? outputBasePath : null);
     await rename(temporary, destination);
     return { outputRoot: destination, uploadedMedia: mediaKeys(content).length };
   } catch (error) {

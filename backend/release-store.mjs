@@ -104,11 +104,11 @@ export async function verifyActiveRelease(releaseRoot) {
   return state;
 }
 
-export async function verifyPreparedRelease(releaseRoot, releaseId, content, sourceRevision) {
+export async function verifyPreparedRelease(releaseRoot, releaseId, content, sourceRevision, outputBasePath = content?.basePath ?? null) {
   const root = await checkedRoot(releaseRoot);
   await checkedVersions(root);
   const folder = releaseFolder(root, releaseId);
-  const verified = await verifyStageManifest(folder, content, sourceRevision, content?.basePath ?? null);
+  const verified = await verifyStageManifest(folder, content, sourceRevision, outputBasePath);
   const actualId = createHash('sha256').update(await readFile(path.join(folder, 'stage-manifest.json'))).digest('hex');
   if (actualId !== releaseId) throw new Error('El identificador del paquete no coincide con su manifiesto.');
   return { releaseId, ...verified };

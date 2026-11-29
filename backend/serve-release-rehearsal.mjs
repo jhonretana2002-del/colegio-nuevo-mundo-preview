@@ -7,7 +7,7 @@ import { verifyStageManifest } from './stage-manifest.mjs';
 import { createPreviewHandler } from '../scripts/servir-vista-previa.mjs';
 
 export function createReleaseRehearsalHandler({ releaseRoot, basePath }) {
-  if (!path.isAbsolute(releaseRoot ?? '') || !/^\/[a-zA-Z0-9/_-]*\/$/.test(basePath ?? '')) {
+  if (!path.isAbsolute(releaseRoot ?? '') || !/^(?:\/|\/[a-zA-Z0-9/_-]+\/)$/.test(basePath ?? '')) {
     throw new Error('Se requieren una carpeta absoluta y la ruta pública del sitio.');
   }
   return async (req, res) => {

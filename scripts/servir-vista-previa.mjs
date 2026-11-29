@@ -13,7 +13,7 @@ const mime = {
 };
 
 export function createPreviewHandler(directory, base) {
-  if (!path.isAbsolute(directory ?? '') || !/^\/[a-zA-Z0-9/_-]*\/$/.test(base ?? '')) {
+  if (!path.isAbsolute(directory ?? '') || !/^(?:\/|\/[a-zA-Z0-9/_-]+\/)$/.test(base ?? '')) {
     throw new Error('Carpeta absoluta o prefijo de sitio inválido.');
   }
   const folder = path.resolve(directory);
@@ -24,7 +24,7 @@ export function createPreviewHandler(directory, base) {
     let pathname;
     try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
     catch { res.writeHead(400); res.end(); return; }
-    if (pathname === '/' || pathname === base.slice(0, -1)) {
+    if (base !== '/' && (pathname === '/' || pathname === base.slice(0, -1))) {
       res.writeHead(302, { Location: base, 'Cache-Control': 'no-store' }); res.end(); return;
     }
     if (!pathname.startsWith(base)) { res.writeHead(404); res.end(); return; }

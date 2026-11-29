@@ -16,7 +16,7 @@ for (const resource of [data.paginas.navegacion.imagen, data.paginas.lumi.imagen
   assert.match(resource, /^[a-zA-Z0-9/_-]+\.(mp4|jpg|png|webp)$/);
   await access(path.join(resourceRoot, resource));
 }
-assert.match(base, /^\/[a-zA-Z0-9/_-]*\/$/);
+assert.match(base, /^(?:\/|\/[a-zA-Z0-9/_-]+\/)$/);
 assert.match(data.contacto.whatsapp.numero, /^\d{8,15}$/);
 assert.ok(data.oferta.length && data.servicios.length);
 const a = data.admisiones;

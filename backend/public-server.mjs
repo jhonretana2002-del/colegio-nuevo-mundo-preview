@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { validateReleaseRoot, verifyActiveRelease } from './release-store.mjs';
 import { verifyStageManifest } from './stage-manifest.mjs';
 import { createReleaseRehearsalHandler } from './serve-release-rehearsal.mjs';
+import { publicLocation, publicPathPattern } from './public-location.mjs';
 
 export function createPublicSiteHandler({ releaseRoot, basePath }) {
-  if (!path.isAbsolute(releaseRoot ?? '') || !/^\/[a-zA-Z0-9/_-]+\/$/.test(basePath ?? '')) {
+  if (!path.isAbsolute(releaseRoot ?? '') || !publicPathPattern.test(basePath ?? '')) {
     throw new Error('Se requieren una carpeta absoluta y la ruta pública del sitio.');
   }
   const serveSite = createReleaseRehearsalHandler({ releaseRoot, basePath });
@@ -45,8 +46,11 @@ export function createPublicSiteServer(options) {
 }
 
 export function publicSiteConfig(env = process.env) {
-  if (!path.isAbsolute(env.RELEASE_ROOT ?? '') || !/^\/[a-zA-Z0-9/_-]+\/$/.test(env.PUBLIC_BASE_PATH ?? '')) {
+  if (!path.isAbsolute(env.RELEASE_ROOT ?? '') || !publicPathPattern.test(env.PUBLIC_BASE_PATH ?? '')) {
     throw new Error('Configure RELEASE_ROOT absoluto y PUBLIC_BASE_PATH.');
+  }
+  if (env.PUBLIC_SITE_URL && publicLocation(env.PUBLIC_SITE_URL).basePath !== env.PUBLIC_BASE_PATH) {
+    throw new Error('PUBLIC_BASE_PATH debe coincidir con la ruta de PUBLIC_SITE_URL.');
   }
   const port = Number(env.PUBLIC_PORT ?? 4875);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PUBLIC_PORT inválido.');

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createPublicSiteServer, publicSiteConfig } from './public-server.mjs';
 import { stagePreview } from './stage-preview.mjs';
 import { activateRelease, prepareRelease } from './release-store.mjs';
+import { verifyPreparedRelease } from './release-store.mjs';
 
 const content = JSON.parse(await readFile(new URL('../contenido/colegio.json', import.meta.url)));
 const documentId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -14,6 +15,8 @@ const revisionId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 test('configuración del sitio público exige carpeta y ruta de salida', () => {
   assert.throws(() => publicSiteConfig({}), /RELEASE_ROOT/);
   assert.throws(() => publicSiteConfig({ RELEASE_ROOT: path.resolve('releases'), PUBLIC_BASE_PATH: '/bad path/' }), /PUBLIC_BASE_PATH/);
+  assert.throws(() => publicSiteConfig({ RELEASE_ROOT: path.resolve('releases'), PUBLIC_BASE_PATH: '/',
+    PUBLIC_SITE_URL: 'https://colegio.example/otra/' }), /coincidir/);
   assert.equal(publicSiteConfig({ RELEASE_ROOT: path.resolve('releases'), PUBLIC_BASE_PATH: content.basePath, PUBLIC_PORT: '4898' }).port, 4898);
 });
 
@@ -43,4 +46,28 @@ test('sirve la versión activa y permite comprobarla por HTTP sin alterar el sit
   await writeFile(path.join(release.folder, 'fuentes.css'), 'alterado');
   assert.equal((await fetch(base + '__release-proof')).status, 503);
   assert.equal((await fetch(base)).status, 503);
+});
+
+test('genera la ruta y URL final del servidor sin modificar el contenido aprobado', async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'cnm-public-root-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const stageRoot = path.join(folder, 'stage');
+  const releaseRoot = path.join(folder, 'releases');
+  const sourceRevision = { documentId, revisionId, version: '8' };
+  await stagePreview({ content, outputRoot: stageRoot, sourceRevision,
+    outputPublicUrl: 'https://colegio.example/' });
+  const release = await prepareRelease({ stageRoot, releaseRoot });
+  const result = await verifyPreparedRelease(releaseRoot, release.releaseId, content, sourceRevision, '/');
+  assert.equal(result.outputBasePath, '/');
+  const home = await readFile(path.join(release.folder, 'index.html'), 'utf8');
+  assert.match(home, /rel="canonical" href="https:\/\/colegio\.example\/"/);
+  assert.match(home, /href="\/admisiones\/"/);
+  assert.equal(content.basePath, '/colegio-nuevo-mundo-preview/');
+  const server = createPublicSiteServer({ releaseRoot, basePath: '/' });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await activateRelease(releaseRoot, release.releaseId);
+  const base = `http://127.0.0.1:${server.address().port}/`;
+  assert.equal((await fetch(base)).status, 200);
+  assert.equal((await fetch(base + '__release-proof')).status, 200);
 });
