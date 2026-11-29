@@ -1,0 +1,26 @@
+# Verificación local de publicación y respaldo
+
+Fecha: 29 de noviembre de 2026. Rama: `codex/admin-permisos-contenido`.
+
+## Alcance probado
+
+Estas comprobaciones usan contenido y conexiones de prueba. No hubo MariaDB real, servidor público ni cambio en GitHub Pages.
+
+- [x] Una revisión de trabajo aprobada genera páginas con la ruta pública actual y conserva el diseño generado desde las plantillas del sitio.
+- [x] El manifiesto identifica documento, revisión, versión de lectura, ruta de salida, contenido y archivos mediante hashes SHA-256.
+- [x] Dos aprobaciones con el mismo contenido producen paquetes distintos porque proceden de revisiones distintas.
+- [x] El verificador rechaza un borrador, una revisión que dejó de ser la vigente, un paquete de otra revisión y páginas generadas con rutas de la vista previa privada.
+- [x] Los medios cargados se copian cuando coinciden con su registro; un archivo alterado detiene la preparación.
+- [x] Un respaldo local conserva todas las versiones y el registro de la activa y la anterior. Un archivo alterado cancela la copia parcial.
+- [x] Una versión ausente se recupera desde el respaldo y vuelve a activarse. La comprobación posterior detecta paquetes inactivos dañados y referencias a versiones ausentes.
+- [x] La suite completa pasa: 181 pruebas, 0 fallos.
+
+## Criterios pendientes antes de publicar
+
+- [ ] Confirmar servidor privado, hosting, rutas de almacenamiento, respaldo operativo y mecanismo que servirá una versión activada.
+- [ ] Conectar MariaDB real al final de la integración y repetir el recorrido con cuentas Admin y Moderador, MFA, medios y una revisión aprobada de prueba.
+- [ ] Probar que una activación confirmada cambia el sitio servido, que un fallo deja visible la versión anterior y que la restauración funciona en el hosting elegido.
+- [ ] Verificar el respaldo y la recuperación de MariaDB y los medios privados, además de los paquetes estáticos.
+- [ ] Obtener la revisión visual, de contenido, accesibilidad y aceptación de responsables del colegio antes de activar la publicación.
+
+Los comandos y sus límites están en `backend/README.md`. El puntero `active.json` del ensayo local todavía no lo usa el sitio público.
