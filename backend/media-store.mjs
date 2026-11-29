@@ -44,6 +44,27 @@ async function* mp4Boxes(input, start, end, budget) {
   }
 }
 
+async function validAvcConfig(input, box) {
+  const length = box.end - box.payload;
+  if (length < 7 || length > 65536) return false;
+  const data = Buffer.alloc(length);
+  if ((await input.read(data, 0, length, box.payload)).bytesRead !== length || data[0] !== 1) return false;
+  let offset = 6;
+  function parameterSets(count, type) {
+    if (!count) return false;
+    for (let index = 0; index < count; index++) {
+      if (offset + 2 > length) return false;
+      const size = data.readUInt16BE(offset);
+      offset += 2;
+      if (!size || offset + size > length || (data[offset] & 31) !== type) return false;
+      offset += size;
+    }
+    return true;
+  }
+  if (!parameterSets(data[5] & 31, 7) || offset >= length) return false;
+  return parameterSets(data[offset++], 8);
+}
+
 async function validMp4Structure(file, bytes) {
   const input = await open(file, 'r');
   try {
@@ -52,6 +73,7 @@ async function validMp4Structure(file, bytes) {
     let hasData = false;
     let hasVideo = false;
     let hasAvc = false;
+    let dimensions = null;
     for await (const box of mp4Boxes(input, 0, bytes, budget)) {
       if (first && (box.type !== 'ftyp' || box.end - box.start < 16)) return false;
       first = false;
@@ -61,6 +83,7 @@ async function validMp4Structure(file, bytes) {
         if (track.type !== 'trak') continue;
         let videoTrack = false;
         let avcTrack = false;
+        let trackDimensions = null;
         for await (const child of mp4Boxes(input, track.payload, track.end, budget)) {
           if (child.type !== 'mdia') continue;
           for await (const media of mp4Boxes(input, child.payload, child.end, budget)) {
@@ -79,8 +102,17 @@ async function validMp4Structure(file, bytes) {
                 if (count.readUInt32BE(0) !== 1) continue;
                 for await (const sample of mp4Boxes(input, table.payload + 8, table.end, budget)) {
                   if ((sample.type === 'avc1' || sample.type === 'avc3') && sample.end - sample.payload >= 78) {
+                    const frame = Buffer.alloc(4);
+                    const { bytesRead } = await input.read(frame, 0, 4, sample.payload + 24);
+                    if (bytesRead !== 4) continue;
+                    const width = frame.readUInt16BE(0);
+                    const height = frame.readUInt16BE(2);
+                    if (!width || !height) continue;
                     for await (const config of mp4Boxes(input, sample.payload + 78, sample.end, budget)) {
-                      if (config.type === 'avcC' && config.end - config.payload >= 7) avcTrack = true;
+                      if (config.type === 'avcC' && await validAvcConfig(input, config)) {
+                        avcTrack = true;
+                        trackDimensions = { width, height };
+                      }
                     }
                   }
                 }
@@ -88,11 +120,11 @@ async function validMp4Structure(file, bytes) {
             }
           }
         }
-        if (videoTrack) { hasVideo = true; hasAvc ||= avcTrack; }
+        if (videoTrack) { hasVideo = true; hasAvc ||= avcTrack; if (avcTrack) dimensions = trackDimensions; }
       }
     }
-    return !first && hasData && hasVideo && hasAvc;
-  } catch { return false; }
+    return !first && hasData && hasVideo && hasAvc ? dimensions : null;
+  } catch { return null; }
   finally { await input.close(); }
 }
 
@@ -166,7 +198,9 @@ export async function uploadMedia(pool, request, { actorId, role, mediaRoot }) {
         .webp({ quality: 72 }).toBuffer({ resolveWithObject: true });
       await writeFile(variant, thumbnail.data, { flag: 'wx' });
     } else {
-      if (!(await validMp4Structure(tmp, count))) throw new ContentError('INVALID_MEDIA', 'El video MP4 está incompleto o dañado, o no usa imagen H.264 compatible.');
+      const video = await validMp4Structure(tmp, count);
+      if (!video) throw new ContentError('INVALID_MEDIA', 'El video MP4 está incompleto o dañado, o no usa imagen H.264 compatible.');
+      width = video.width; height = video.height;
       await rename(tmp, final);
     }
     const connection = await pool.getConnection();

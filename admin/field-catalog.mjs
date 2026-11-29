@@ -23,6 +23,7 @@ const TITLES = {
   fechaTexto: 'Fecha visible', fecha: 'Fecha', alt: 'Descripción de la imagen', fuente: 'Fuente', licencia: 'Licencia',
   autor: 'Autor', aviso: 'Aviso', consulta: 'Mensaje de consulta',
   nombre: 'Nombre del colegio', lema: 'Lema del colegio (pie de página)', presentacion: 'Presentación general',
+  historia: 'Historia del colegio', horarioAdministrativo: 'Horario de oficina',
   quienesSomos: 'Quiénes somos', mision: 'Misión', vision: 'Visión',
   ofertaTitulo: 'Título de la oferta', acompanamiento: 'Acompañamiento',
   imagenGrande: 'Imagen para pantallas grandes', mapaEmbed: 'Mapa dentro de la página',
