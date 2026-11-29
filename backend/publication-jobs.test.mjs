@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ContentError } from './content-store.mjs';
 import { completePublicationJob, failPublicationJob, startPublicationJob } from './publication-jobs.mjs';
+import { stagePreview } from './stage-preview.mjs';
+import { verifyStageManifest } from './stage-manifest.mjs';
+import { activateRelease, prepareRelease, restorePreviousRelease, verifyActiveRelease } from './release-store.mjs';
 
 const content = JSON.parse(await readFile(new URL('../contenido/colegio.json', import.meta.url)));
 const contentSha256 = createHash('sha256').update(JSON.stringify(content)).digest('hex');
@@ -16,7 +20,8 @@ const base = { jobId, releaseRoot: path.resolve('local-release-test'),
   verifyRelease: async () => ({ contentSha256 }) };
 
 function fakeDatabase({ status = 'pendiente', version = 7, jobVersion = 7, jobHash = contentSha256,
-  revisionStatus = 'aprobado', payload = content, failAudit = false } = {}) {
+  revisionStatus = 'aprobado', payload = content, failAudit = false,
+  publishedRevisionId = documentId, prePublishedRevisionId = publishedRevisionId } = {}) {
   const calls = [];
   const job = { id: jobId, document_id: documentId, revision_id: revisionId, requested_by: documentId, release_id: releaseId,
     content_sha256: jobHash, document_version: jobVersion, status };
@@ -26,6 +31,7 @@ function fakeDatabase({ status = 'pendiente', version = 7, jobVersion = 7, jobHa
       calls.push({ sql, params });
       if (sql.includes('FROM content_documents')) return [[{ id: documentId, version }]];
       if (sql.includes('FROM publish_jobs') && sql.includes('FOR UPDATE')) return [[job]];
+      if (sql.includes('FROM content_publications')) return [[{ revision_id: publishedRevisionId }]];
       if (sql.includes('FROM content_working')) return [[{ id: revisionId, status: revisionStatus, payload: JSON.stringify(payload) }]];
       if (failAudit && sql.includes('INSERT INTO audit_events')) throw new Error('auditoría fallida');
       return [{ affectedRows: 1 }];
@@ -35,7 +41,8 @@ function fakeDatabase({ status = 'pendiente', version = 7, jobVersion = 7, jobHa
     release() { calls.push('release'); },
   };
   return { calls, pool: {
-    async execute() { return [[job]]; },
+    async execute(sql) { return sql.includes('FROM content_publications p')
+      ? [[{ revision_id: prePublishedRevisionId, payload: JSON.stringify(content) }]] : [[job]]; },
     async getConnection() { return connection; },
   } };
 }
@@ -74,7 +81,8 @@ test('un paquete sin prueba se rechaza antes de abrir la transacción', async ()
 
 test('registrar un fallo conserva el puntero público y revierte si falla la auditoría', async () => {
   const { pool, calls } = fakeDatabase({ status: 'ejecutando' });
-  assert.deepEqual(await failPublicationJob({ pool, jobId, reason: 'Falló la comprobación del hosting.' }),
+  const verifyRestored = async () => ({ revisionId: documentId, contentSha256, confirmed: true });
+  assert.deepEqual(await failPublicationJob({ pool, jobId, reason: 'Falló la comprobación del hosting.', verifyRestored }),
     { jobId, status: 'fallido' });
   assert.ok(calls.some(call => call.sql?.includes("status = 'fallido'")));
   assert.ok(calls.some(call => call.sql?.includes('publication.failed')));
@@ -87,6 +95,64 @@ test('registrar un fallo conserva el puntero público y revierte si falla la aud
   const alreadyDone = fakeDatabase({ status: 'exitoso' });
   await assert.rejects(failPublicationJob({ pool: alreadyDone.pool, jobId, reason: 'Motivo claro.' }),
     error => error instanceof ContentError && error.code === 'CONFLICT');
+});
+
+test('un trabajo iniciado no se cierra como fallido sin restauración comprobada', async () => {
+  for (const verifyRestored of [undefined, async () => ({ revisionId, contentSha256, confirmed: true }),
+    async () => ({ revisionId: documentId, contentSha256, confirmed: false }),
+    async () => ({ revisionId: documentId, contentSha256: 'e'.repeat(64), confirmed: true })]) {
+    const { pool, calls } = fakeDatabase({ status: 'ejecutando' });
+    await assert.rejects(failPublicationJob({ pool, jobId, reason: 'Falló el despliegue.', verifyRestored }),
+      error => error instanceof ContentError && error.code === 'CONFLICT');
+    assert.equal(calls.length, 0);
+  }
+});
+
+test('la restauración obsoleta no cierra el trabajo; uno pendiente sí puede cancelarse', async () => {
+  const stale = fakeDatabase({ status: 'ejecutando', prePublishedRevisionId: documentId,
+    publishedRevisionId: revisionId });
+  await assert.rejects(failPublicationJob({ pool: stale.pool, jobId, reason: 'Falló el despliegue.',
+    verifyRestored: async () => ({ revisionId: documentId, contentSha256, confirmed: true }) }),
+  error => error instanceof ContentError && error.code === 'CONFLICT');
+  assert.deepEqual(stale.calls.slice(-2), ['rollback', 'release']);
+  assert.equal(stale.calls.some(call => call.sql?.includes("status = 'fallido'")), false);
+
+  const pending = fakeDatabase();
+  assert.deepEqual(await failPublicationJob({ pool: pending.pool, jobId, reason: 'Solicitud cancelada.' }),
+    { jobId, status: 'fallido' });
+  assert.ok(pending.calls.some(call => call.sql?.includes('publication.failed')));
+});
+
+test('el ensayo local solo cierra el fallo después de restaurar la versión anterior íntegra', async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'cnm-job-restore-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const releaseRoot = path.join(folder, 'releases');
+  const oldStage = path.join(folder, 'old-stage');
+  await stagePreview({ content, outputRoot: oldStage });
+  const oldRelease = await prepareRelease({ stageRoot: oldStage, releaseRoot });
+  await activateRelease(releaseRoot, oldRelease.releaseId);
+  const changed = structuredClone(content);
+  changed.mision = 'Texto aprobado para el siguiente paquete.';
+  const newStage = path.join(folder, 'new-stage');
+  await stagePreview({ content: changed, outputRoot: newStage });
+  const newRelease = await prepareRelease({ stageRoot: newStage, releaseRoot });
+  await activateRelease(releaseRoot, newRelease.releaseId);
+  const changedHash = createHash('sha256').update(JSON.stringify(changed)).digest('hex');
+  const { pool, calls } = fakeDatabase({ status: 'ejecutando', payload: changed, jobHash: changedHash });
+  const verifyRestored = async ({ revisionId: previousId, contentSha256: expectedHash }) => {
+    const active = await verifyActiveRelease(releaseRoot);
+    if (active.releaseId !== oldRelease.releaseId) return { confirmed: false };
+    const manifest = await verifyStageManifest(oldRelease.folder, content);
+    return { revisionId: previousId, contentSha256: manifest.contentSha256, confirmed: manifest.contentSha256 === expectedHash };
+  };
+  await assert.rejects(failPublicationJob({ pool, jobId, reason: 'Falló el despliegue.', verifyRestored }),
+    error => error instanceof ContentError && error.code === 'CONFLICT');
+  assert.equal(calls.length, 0);
+  await restorePreviousRelease(releaseRoot);
+  assert.deepEqual(await failPublicationJob({ pool, jobId, reason: 'Versión anterior restaurada.', verifyRestored }),
+    { jobId, status: 'fallido' });
+  assert.equal((await verifyActiveRelease(releaseRoot)).releaseId, oldRelease.releaseId);
+  assert.equal(calls.some(call => call.sql?.includes('INSERT INTO content_publications')), false);
 });
 
 test('solo una comprobación positiva del hosting permite confirmar la publicación', async () => {

@@ -68,19 +68,65 @@ export async function startPublicationJob({ pool, releaseRoot, jobId, verifyRele
   }
 }
 
-// Registra un fallo del trabajador o una cancelación operativa sin mover content_publications.
-export async function failPublicationJob({ pool, jobId, reason }) {
+// Un trabajo iniciado solo puede cerrarse como fallido tras comprobar que el hosting sirve la revisión anterior.
+export async function failPublicationJob({ pool, jobId, reason, verifyRestored }) {
   if (!pool || typeof jobId !== 'string' || !uuid.test(jobId) ||
       typeof reason !== 'string' || reason.trim().length < 5 || reason.trim().length > 1000) {
     throw new ContentError('BAD_REQUEST', 'Trabajo o motivo de fallo inválido.');
   }
+  const [candidates] = await pool.execute(
+    'SELECT document_id, revision_id, status FROM publish_jobs WHERE id = ?', [jobId],
+  );
+  const candidate = candidates[0];
+  if (!candidate) throw new ContentError('NOT_FOUND', 'Trabajo inexistente.');
+  let restoredRevisionId = null;
+  let restoredContentSha256 = null;
+  if (candidate.status === 'ejecutando') {
+    if (typeof verifyRestored !== 'function') {
+      throw new ContentError('CONFLICT', 'Compruebe la restauración del sitio antes de cerrar el trabajo.');
+    }
+    const [published] = await pool.execute(
+      `SELECT p.revision_id, r.payload FROM content_publications p
+         JOIN content_revisions r ON r.document_id = p.document_id AND r.id = p.revision_id
+        WHERE p.document_id = ?`, [candidate.document_id],
+    );
+    restoredRevisionId = published[0]?.revision_id;
+    if (!uuid.test(restoredRevisionId ?? '')) {
+      throw new ContentError('CONFLICT', 'No se encontró la revisión pública anterior.');
+    }
+    const previousContent = typeof published[0].payload === 'string'
+      ? JSON.parse(published[0].payload) : published[0].payload;
+    restoredContentSha256 = createHash('sha256').update(JSON.stringify(previousContent)).digest('hex');
+    const proof = await verifyRestored({ documentId: candidate.document_id,
+      revisionId: restoredRevisionId, contentSha256: restoredContentSha256,
+      failedRevisionId: candidate.revision_id });
+    if (proof?.confirmed !== true || proof?.revisionId !== restoredRevisionId ||
+        proof?.contentSha256 !== restoredContentSha256) {
+      throw new ContentError('CONFLICT', 'El hosting todavía no muestra la revisión pública anterior.');
+    }
+  }
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
-    const [jobs] = await connection.execute('SELECT id, status FROM publish_jobs WHERE id = ? FOR UPDATE', [jobId]);
+    const [documents] = await connection.execute(
+      'SELECT id FROM content_documents WHERE id = ? FOR UPDATE', [candidate.document_id],
+    );
+    if (!documents.length) throw new ContentError('NOT_FOUND', 'Documento inexistente.');
+    const [jobs] = await connection.execute(
+      'SELECT id, document_id, status FROM publish_jobs WHERE id = ? FOR UPDATE', [jobId],
+    );
     if (!jobs.length) throw new ContentError('NOT_FOUND', 'Trabajo inexistente.');
-    if (!['pendiente', 'ejecutando'].includes(jobs[0].status)) {
+    if (jobs[0].document_id !== candidate.document_id || !['pendiente', 'ejecutando'].includes(jobs[0].status) ||
+        jobs[0].status !== candidate.status) {
       throw new ContentError('CONFLICT', 'El trabajo ya terminó.');
+    }
+    if (jobs[0].status === 'ejecutando') {
+      const [published] = await connection.execute(
+        'SELECT revision_id FROM content_publications WHERE document_id = ? FOR UPDATE', [candidate.document_id],
+      );
+      if (published[0]?.revision_id !== restoredRevisionId) {
+        throw new ContentError('CONFLICT', 'La publicación anterior cambió durante la comprobación.');
+      }
     }
     await connection.execute(
       "UPDATE publish_jobs SET status = 'fallido', error_message = ?, finished_at = UTC_TIMESTAMP(6) WHERE id = ?",
