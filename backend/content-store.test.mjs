@@ -31,6 +31,7 @@ test('guarda un borrador textual y una auditoría dentro de la misma transacció
   assert.deepEqual(result.changed, ['mision']);
   assert.equal(result.version, '1');
   assert.ok(calls.some(call => typeof call === 'object' && call.sql.includes('INSERT INTO audit_events')));
+  assert.ok(calls.some(call => typeof call === 'object' && call.sql.includes('FROM media_assets') && call.sql.includes('FOR UPDATE')));
   assert.ok(calls.some(call => typeof call === 'object' && call.sql.includes('INSERT INTO content_working')));
   assert.deepEqual(calls.slice(-2), ['commit', 'release']);
 });

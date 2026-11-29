@@ -8,6 +8,7 @@
     "db:manage-accounts": "node manage-accounts.mjs",
     "db:seed": "node seed-content.mjs",
     "db:upgrade-content": "node upgrade-content.mjs",
+    "db:cleanup-media": "node cleanup-media.mjs",
     "start": "node private-server.mjs",
     "test": "node --test *.test.mjs"
   },

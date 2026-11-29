@@ -193,7 +193,7 @@ export async function saveDraft(pool, { documentId, actorId, role, expectedVersi
     if (Number(working[0].schema_version) !== CONTENT_SCHEMA_VERSION) throw new ContentError('SCHEMA_UPDATE_REQUIRED', 'Actualice la estructura del contenido antes de guardar.');
     const workingContent = parsePayload(working[0].payload);
     if (validateContentShape(currentTemplate, workingContent).length) throw new ContentError('SCHEMA_UPDATE_REQUIRED', 'La estructura del contenido necesita actualización antes de guardar.');
-    const [uploadedMedia] = await connection.execute("SELECT storage_key FROM media_assets WHERE kind IN ('image','video')");
+    const [uploadedMedia] = await connection.execute("SELECT storage_key FROM media_assets WHERE kind IN ('image','video') FOR UPDATE");
     const availableMedia = [...staticMedia, ...uploadedMedia.map(row => row.storage_key)];
     const changed = validateCandidate(role, workingContent, content, availableMedia);
     const revisionId = randomUUID();

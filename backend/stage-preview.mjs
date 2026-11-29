@@ -6,28 +6,17 @@ import { generateSite } from '../scripts/generar-sitio.mjs';
 import { validateDraft } from '../admin/validacion.mjs';
 import { validateContentShape } from '../lib/content-shape.mjs';
 import { invalidMediaChanges } from '../lib/media-policy.mjs';
+import { mediaReferences, uploadedMediaKeys } from '../lib/media-usage.mjs';
 import { createDatabasePool } from './db.mjs';
 import { getWorking } from './content-store.mjs';
 
 const sourceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicFile = /\.(?:css|js|webp|jpg|jpeg|png|svg|ico)$/i;
 const uploadKey = /^uploads\/([0-9a-f-]{36}\.(?:jpg|png|webp|mp4))$/;
-const mediaFields = new Set(['imagen', 'imagenGrande', 'archivo', 'poster']);
 const reference = JSON.parse(await readFile(path.join(sourceRoot, 'contenido/colegio.json'), 'utf8'));
 const staticMedia = JSON.parse(await readFile(path.join(sourceRoot, 'contenido/medios-disponibles.json'), 'utf8'));
 
-function mediaReferences(content) {
-  const keys = new Set();
-  function visit(value, field = '') {
-    if (Array.isArray(value)) value.forEach(item => visit(item));
-    else if (value && typeof value === 'object') Object.entries(value).forEach(([key, item]) => visit(item, key));
-    else if (mediaFields.has(field) && typeof value === 'string') keys.add(value);
-  }
-  visit(content);
-  return [...keys];
-}
-
-export function mediaKeys(content) { return mediaReferences(content).filter(key => key.startsWith('uploads/')); }
+export const mediaKeys = uploadedMediaKeys;
 
 async function copyUploaded(content, mediaRoot, outputRoot, mediaRecords) {
   const keys = mediaKeys(content);
