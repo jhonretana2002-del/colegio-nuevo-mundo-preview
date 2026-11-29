@@ -1,0 +1,34 @@
+name: Panel administrativo · pruebas
+
+on:
+  push:
+    branches:
+      - main
+      - codex/admin-permisos-contenido
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Preparar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Instalar pnpm
+        run: npm install --global pnpm@11.25.0
+      - name: Instalar dependencias privadas
+        run: pnpm --dir backend install --frozen-lockfile
+      - name: Ejecutar pruebas
+        run: node --test admin/*.test.mjs backend/*.test.mjs scripts/*.test.mjs lib/*.test.mjs
