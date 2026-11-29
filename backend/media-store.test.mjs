@@ -16,14 +16,14 @@ function mp4Box(type, payload) {
   payload.copy(box, 8);
   return box;
 }
-function mp4WithVideoFormat(format, configuration = true, dimensions = true, parameterSets = false) {
+function mp4WithVideoFormat(format, configuration = true, dimensions = true, parameterSets = false, sampleTable = null) {
   const visual = Buffer.alloc(78);
   if (dimensions) { visual.writeUInt16BE(640, 24); visual.writeUInt16BE(480, 26); }
   const avcConfig = parameterSets ? Buffer.from([1, 66, 0, 30, 255, 225, 0, 2, 103, 66, 1, 0, 2, 104, 206]) : Buffer.alloc(7);
   const sample = mp4Box(format, Buffer.concat([visual, ...(configuration ? [mp4Box('avcC', avcConfig)] : [])]));
   const count = Buffer.alloc(8);
   count.writeUInt32BE(1, 4);
-  const table = mp4Box('stbl', mp4Box('stsd', Buffer.concat([count, sample])));
+  const table = mp4Box('stbl', Buffer.concat([mp4Box('stsd', Buffer.concat([count, sample])), ...(sampleTable ? [sampleTable] : [])]));
   const handler = mp4Box('hdlr', Buffer.concat([Buffer.alloc(8), Buffer.from('vide')]));
   return Buffer.concat([
     mp4Box('ftyp', Buffer.from('isom0000isom')),
@@ -139,7 +139,17 @@ test('rechaza un video sin muestra H.264, parámetros AVC, dimensiones o fotogra
   const mediaRoot = await mkdtemp(path.join(tmpdir(), 'cnm-media-'));
   try {
     const db = fakePool();
-    for (const bytes of [mp4WithVideoFormat('hvc1'), mp4WithVideoFormat('avc1', false), mp4WithVideoFormat('avc1'), mp4WithVideoFormat('avc1', true, false), mp4WithVideoFormat('avc1', true, true, true)]) {
+    const incompleteSamples = Buffer.alloc(12);
+    incompleteSamples.writeUInt32BE(1, 8);
+    const invalidVideos = [
+      mp4WithVideoFormat('hvc1'),
+      mp4WithVideoFormat('avc1', false),
+      mp4WithVideoFormat('avc1'),
+      mp4WithVideoFormat('avc1', true, false),
+      mp4WithVideoFormat('avc1', true, true, true),
+      mp4WithVideoFormat('avc1', true, true, true, mp4Box('stsz', incompleteSamples)),
+    ];
+    for (const bytes of invalidVideos) {
       await assert.rejects(uploadMedia(db.pool, request(bytes, 'video/mp4'), { actorId: 'user-1', role: 'admin', mediaRoot }), /H\.264/);
     }
     assert.equal(db.queries.some(item => item.sql.startsWith('INSERT INTO media_assets')), false);

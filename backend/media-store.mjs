@@ -98,9 +98,15 @@ async function validMp4Structure(file, bytes) {
               if (info.type !== 'stbl') continue;
               for await (const table of mp4Boxes(input, info.payload, info.end, budget)) {
                 if ((table.type === 'stsz' || table.type === 'stz2') && table.end - table.payload >= 12) {
-                  const count = Buffer.alloc(4);
-                  const { bytesRead } = await input.read(count, 0, 4, table.payload + 8);
-                  if (bytesRead === 4 && count.readUInt32BE(0) > 0) hasSamples = true;
+                  const header = Buffer.alloc(8);
+                  const { bytesRead } = await input.read(header, 0, 8, table.payload + 4);
+                  if (bytesRead === 8) {
+                    const count = header.readUInt32BE(4);
+                    const sampleBytes = table.type === 'stsz'
+                      ? (header.readUInt32BE(0) ? 0 : count * 4)
+                      : ([4, 8, 16].includes(header[3]) ? Math.ceil(count * header[3] / 8) : Infinity);
+                    if (count > 0 && table.end - table.payload >= 12 + sampleBytes) hasSamples = true;
+                  }
                 }
                 if (table.type !== 'stsd' || table.end - table.payload < 16) continue;
                 const count = Buffer.alloc(4);
