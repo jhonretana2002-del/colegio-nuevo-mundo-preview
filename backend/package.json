@@ -9,6 +9,7 @@
     "db:seed": "node seed-content.mjs",
     "db:upgrade-content": "node upgrade-content.mjs",
     "db:cleanup-media": "node cleanup-media.mjs",
+    "stage:verify": "node verify-stage.mjs",
     "start": "node private-server.mjs",
     "test": "node --test *.test.mjs"
   },

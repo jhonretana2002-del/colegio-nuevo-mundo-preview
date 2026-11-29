@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { access, copyFile, cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { access, copyFile, cp, mkdir, readFile, readdir, rename, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { generateSite } from '../scripts/generar-sitio.mjs';
@@ -9,6 +10,7 @@ import { invalidMediaChanges } from '../lib/media-policy.mjs';
 import { mediaReferences, uploadedMediaKeys } from '../lib/media-usage.mjs';
 import { createDatabasePool } from './db.mjs';
 import { getWorking } from './content-store.mjs';
+import { writeStageManifest, verifyStageManifest } from './stage-manifest.mjs';
 
 const sourceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicFile = /\.(?:css|js|webp|jpg|jpeg|png|svg|ico)$/i;
@@ -27,11 +29,13 @@ async function copyUploaded(content, mediaRoot, outputRoot, mediaRecords) {
   for (const key of keys) {
     const match = uploadKey.exec(key);
     if (!match || !records.has(key)) throw new Error(`Medio no registrado: ${key}`);
-    const bytes = await readFile(path.join(mediaRoot, match[1]));
-    const digest = createHash('sha256').update(bytes).digest();
+    const destination = path.join(outputRoot, key);
+    await copyFile(path.join(mediaRoot, match[1]), destination);
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(destination)) hash.update(chunk);
+    const digest = hash.digest();
     const expected = records.get(key).checksum_sha256;
     if (!Buffer.isBuffer(expected) || !digest.equals(expected)) throw new Error(`El medio no coincide con MariaDB: ${key}`);
-    await writeFile(path.join(outputRoot, key), bytes);
   }
 }
 
@@ -58,6 +62,8 @@ export async function stagePreview({ content, outputRoot, mediaRoot, mediaRecord
     await copyUploaded(content, mediaRoot, temporary, mediaRecords);
     for (const key of mediaReferences(content)) await access(path.join(temporary, key));
     await generateSite(previewBasePath === null ? content : { ...content, basePath: previewBasePath }, { outputRoot: temporary, resourceRoot: temporary });
+    await writeStageManifest(temporary, content);
+    await verifyStageManifest(temporary, content);
     await rename(temporary, destination);
     return { outputRoot: destination, uploadedMedia: mediaKeys(content).length };
   } catch (error) {

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { stagePreview } from './stage-preview.mjs';
+import { verifyStageManifest } from './stage-manifest.mjs';
 import { createPreviewServer } from '../scripts/servir-vista-previa.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,8 +30,24 @@ test('la vista previa actual conserva el contenido de todos los archivos generad
     const expected = (await readFile(path.join(root, file), 'utf8')).replaceAll('\r\n', '\n');
     assert.equal(actual, expected, file);
   }
+  assert.ok((await verifyStageManifest(outputRoot, source)).files > generated.length);
   assert.ok((await readFile(path.join(outputRoot, 'assets/portada/portada-poster.jpg'))).length > 0);
   await assert.rejects(stagePreview({ content: source, outputRoot }), /ya existe/);
+});
+
+test('el manifiesto detecta alteraciones y contenido distinto antes de publicar', async t => {
+  const folder = await workspace(t);
+  const outputRoot = path.join(folder, 'preview');
+  await stagePreview({ content: source, outputRoot });
+  const other = structuredClone(source);
+  other.mision = 'Otra revisión';
+  await assert.rejects(verifyStageManifest(outputRoot, other), /no corresponde al contenido/);
+  const extra = path.join(outputRoot, 'archivo-extra.css');
+  await writeFile(extra, 'inesperado');
+  await assert.rejects(verifyStageManifest(outputRoot, source), /cantidad de archivos/);
+  await rm(extra);
+  await writeFile(path.join(outputRoot, 'matricula-chat.css'), 'alterado');
+  await assert.rejects(verifyStageManifest(outputRoot, source), /alterado o incompleto/);
 });
 
 test('los cambios de texto solo aparecen en la salida aislada', async t => {
@@ -251,9 +268,14 @@ test('copia un medio aprobado y verifica su hash antes de generar', async t => {
   assert.equal(result.uploadedMedia, 1);
   assert.deepEqual(await readFile(path.join(outputRoot, key)), bytes);
   assert.match(await readFile(path.join(outputRoot, 'index.html'), 'utf8'), /uploads\/11111111/);
+  const manifest = JSON.parse(await readFile(path.join(outputRoot, 'stage-manifest.json'), 'utf8'));
+  assert.equal(manifest.files.find(file => file.path === key).sha256, createHash('sha256').update(bytes).digest('hex'));
+  assert.ok((await verifyStageManifest(outputRoot, changed)).files > 0);
   const badOutput = path.join(folder, 'bad');
   await assert.rejects(stagePreview({ content: changed, outputRoot: badOutput, mediaRoot, mediaRecords: [{ storage_key: key, checksum_sha256: Buffer.alloc(32) }] }), /no coincide/);
   await assert.rejects(access(badOutput), { code: 'ENOENT' });
+  await writeFile(path.join(outputRoot, key), 'archivo cambiado');
+  await assert.rejects(verifyStageManifest(outputRoot, changed), /alterado o incompleto/);
 });
 
 test('la vista previa local sirve páginas y recursos solo bajo el prefijo del sitio', async t => {
