@@ -14,6 +14,10 @@ test('servidor privado exige secretos, HTTPS y carpeta absoluta', () => {
   assert.equal(privateConfig({ PUBLIC_ORIGIN: 'https://admin.example.test', CSRF_SECRET: 'a'.repeat(32), MFA_ENCRYPTION_KEY: 'b'.repeat(64), LOGIN_LIMIT_SECRET: 'c'.repeat(32), MEDIA_ROOT: path.resolve('uploads'), PREVIEW_ROOT: path.join(tmpdir(), 'cnm-private-preview'), PORT: '4899' }).port, 4899);
   assert.throws(() => privateConfig({ PUBLIC_ORIGIN: 'https://admin.example.test', CSRF_SECRET: 'a'.repeat(32), MFA_ENCRYPTION_KEY: 'b'.repeat(64), LOGIN_LIMIT_SECRET: 'c'.repeat(32), MEDIA_ROOT: path.resolve('uploads'), PREVIEW_ROOT: path.resolve('previews') }), /fuera del repositorio/);
   assert.throws(() => privateConfig({ PUBLIC_ORIGIN: 'https://admin.example.test', CSRF_SECRET: 'a'.repeat(32), MFA_ENCRYPTION_KEY: 'b'.repeat(64), LOGIN_LIMIT_SECRET: 'c'.repeat(32), MEDIA_ROOT: path.resolve('uploads'), PREVIEW_ROOT: path.join(tmpdir(), 'cnm-private-preview'), FFMPEG_PATH: 'ffmpeg' }), /FFMPEG_PATH/);
+  const releaseEnv = { PUBLIC_ORIGIN: 'https://admin.example.test', CSRF_SECRET: 'a'.repeat(32), MFA_ENCRYPTION_KEY: 'b'.repeat(64), LOGIN_LIMIT_SECRET: 'c'.repeat(32), MEDIA_ROOT: path.resolve('uploads'), PREVIEW_ROOT: path.join(tmpdir(), 'cnm-private-preview') };
+  assert.equal(privateConfig({ ...releaseEnv, RELEASE_ROOT: path.join(tmpdir(), 'cnm-private-releases') }).releaseRoot, path.join(tmpdir(), 'cnm-private-releases'));
+  assert.throws(() => privateConfig({ ...releaseEnv, RELEASE_ROOT: releaseEnv.PREVIEW_ROOT }), /RELEASE_ROOT/);
+  assert.throws(() => privateConfig({ ...releaseEnv, RELEASE_ROOT: path.resolve('releases') }), /RELEASE_ROOT/);
 });
 
 test('sirve solo archivos necesarios del panel y respeta rangos de video', async () => {

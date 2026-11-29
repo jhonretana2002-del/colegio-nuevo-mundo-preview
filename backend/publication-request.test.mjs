@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { requestPublication } from './publication-request.mjs';
+import { getPublicationStatus, requestPublication } from './publication-request.mjs';
 import { ContentError } from './content-store.mjs';
 import { prepareApprovedRelease } from './approved-release.mjs';
 import { CONTENT_SCHEMA_VERSION } from './content-schema.mjs';
@@ -18,6 +18,18 @@ const releaseId = 'd'.repeat(64);
 const input = { releaseRoot: path.resolve('local-release-test'), documentId, revisionId,
   actorId, role: 'admin', releaseId, expectedVersion: '7',
   verifyRelease: async () => ({ contentSha256 }) };
+
+test('el estado de publicación solo muestra el último trabajo de esa revisión a Admin', async () => {
+  const queries = [];
+  const pool = { execute: async (sql, params) => { queries.push({ sql, params }); return [[{ id: actorId, status: 'pendiente' }]]; } };
+  await assert.rejects(getPublicationStatus({ pool, documentId, revisionId, role: 'moderador' }),
+    error => error instanceof ContentError && error.code === 'FORBIDDEN_CHANGE');
+  assert.equal(queries.length, 0);
+  assert.deepEqual(await getPublicationStatus({ pool, documentId, revisionId, role: 'admin' }),
+    { jobId: actorId, status: 'pendiente' });
+  assert.deepEqual(queries[0].params, [documentId, revisionId]);
+  assert.match(queries[0].sql, /ORDER BY created_at DESC/);
+});
 
 function fakeDatabase({ version = 7, currentId = revisionId, status = 'aprobado',
   payload = content, pending = [], failAudit = false } = {}) {

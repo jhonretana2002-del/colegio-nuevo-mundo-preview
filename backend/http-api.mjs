@@ -9,9 +9,12 @@ import { listMedia, openMediaPreview, uploadMedia } from './media-store.mjs';
 import { mediaKeys, stagePreview } from './stage-preview.mjs';
 import { verifyStageManifest } from './stage-manifest.mjs';
 import { createPreviewHandler } from '../scripts/servir-vista-previa.mjs';
+import { prepareApprovedRelease } from './approved-release.mjs';
+import { getPublicationStatus, requestPublication } from './publication-request.mjs';
 
 const COOKIE = '__Host-cnm_session';
 const MAX_BODY = 1024 * 1024;
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 function clientIp(req, trustedProxy) {
   const peer = req.socket.remoteAddress;
@@ -61,7 +64,7 @@ async function readJson(req) {
   catch { throw new ContentError('BAD_REQUEST', 'JSON inválido.'); }
 }
 
-export function createAdminHandler({ pool, origin, csrfSecret, mfaKey, mediaRoot, previewRoot = null, loginGate, trustedProxy = false, stores = {} }) {
+export function createAdminHandler({ pool, origin, csrfSecret, mfaKey, mediaRoot, previewRoot = null, releaseRoot = null, loginGate, trustedProxy = false, stores = {} }) {
   if (!pool || !origin || !/^https:\/\//.test(origin) || !csrfSecret || csrfSecret.length < 32 || !/^[0-9a-fA-F]{64}$/.test(mfaKey ?? '') || !path.isAbsolute(mediaRoot ?? '') || typeof loginGate !== 'function') {
     throw new Error('Se requiere MariaDB, origen HTTPS, secretos CSRF/MFA, almacenamiento de medios y límite de intentos de acceso.');
   }
@@ -69,6 +72,8 @@ export function createAdminHandler({ pool, origin, csrfSecret, mfaKey, mediaRoot
   const content = { getPublished, getWorking, listRevisions, saveDraft, submitWorking, approveWorking, rejectWorking, ...stores.content };
   const media = { listMedia, openMediaPreview, uploadMedia, ...stores.media };
   if (previewRoot !== null && !path.isAbsolute(previewRoot)) throw new Error('PREVIEW_ROOT debe ser una ruta absoluta.');
+  if (releaseRoot !== null && !path.isAbsolute(releaseRoot)) throw new Error('RELEASE_ROOT debe ser una ruta absoluta.');
+  const publication = { prepareApprovedRelease, requestPublication, getPublicationStatus, ...stores.publication };
   const preparing = new Map();
   async function preparePreview(working) {
     const destination = path.join(previewRoot, working.revisionId);
@@ -115,7 +120,7 @@ export function createAdminHandler({ pool, origin, csrfSecret, mfaKey, mediaRoot
         if (!(await loginGate({ email, ip: clientIp(req, trustedProxy) }))) return respond(res, 429, { error: 'Demasiados intentos. Intente más tarde.' });
         const session = await auth.startSession(pool, { email, password: body.password, totp: body.totp, mfaKey });
         if (!session) return respond(res, 401, { error: 'Credenciales inválidas o se requiere un segundo factor.' });
-        return respond(res, 200, { role: session.role, csrfToken: csrfToken(session.token, csrfSecret) },
+        return respond(res, 200, { role: session.role, csrfToken: csrfToken(session.token, csrfSecret), publicationAvailable: session.role === 'admin' && Boolean(releaseRoot) },
           { 'Set-Cookie': `${COOKIE}=${session.token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800` });
       }
       if (!pathname.startsWith('/api/')) return respond(res, 404, { error: 'Ruta no encontrada.' });
@@ -123,7 +128,7 @@ export function createAdminHandler({ pool, origin, csrfSecret, mfaKey, mediaRoot
       const identity = token ? await auth.readSession(pool, token) : null;
       if (!identity) return respond(res, 401, { error: 'Sesión requerida.' });
       if (method === 'GET' && pathname === '/api/auth/me') {
-        return respond(res, 200, { role: identity.role, csrfToken: csrfToken(token, csrfSecret) });
+        return respond(res, 200, { role: identity.role, csrfToken: csrfToken(token, csrfSecret), publicationAvailable: identity.role === 'admin' && Boolean(releaseRoot) });
       }
       if (method === 'POST' && !validCsrf(req, token, csrfSecret)) return respond(res, 403, { error: 'Token de solicitud inválido.' });
       if ((method === 'GET' || method === 'HEAD') && (pathname === '/api/site-preview' || pathname.startsWith('/api/site-preview/'))) {
@@ -156,6 +161,12 @@ export function createAdminHandler({ pool, origin, csrfSecret, mfaKey, mediaRoot
       if (method === 'GET' && pathname === '/api/content/colegio/revisions') {
         return respond(res, 200, await content.listRevisions(pool));
       }
+      if (method === 'GET' && pathname === '/api/content/colegio/publication-status') {
+        if (identity.role !== 'admin') return respond(res, 403, { error: 'Solo Admin puede consultar una publicación.' });
+        const documentId = requestUrl.searchParams.get('documentId');
+        const revisionId = requestUrl.searchParams.get('revisionId');
+        return respond(res, 200, await publication.getPublicationStatus({ pool, documentId, revisionId, role: identity.role }));
+      }
       if (method === 'GET' && pathname === '/api/media') {
         return respond(res, 200, await media.listMedia(pool));
       }
@@ -170,6 +181,22 @@ export function createAdminHandler({ pool, origin, csrfSecret, mfaKey, mediaRoot
       if (method === 'POST' && pathname === '/api/media') {
         if (identity.role !== 'admin') return respond(res, 403, { error: 'Solo Admin puede agregar archivos.' });
         return respond(res, 201, await media.uploadMedia(pool, req, { actorId: identity.actor_id, role: identity.role, mediaRoot }));
+      }
+      if (method === 'POST' && pathname === '/api/content/colegio/publication-request') {
+        if (identity.role !== 'admin') return respond(res, 403, { error: 'Solo Admin puede solicitar una publicación.' });
+        if (!releaseRoot) return respond(res, 503, { error: 'La preparación de publicaciones aún no está configurada.' });
+        const body = await readJson(req);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return respond(res, 400, { error: 'Solicitud inválida.' });
+        const { documentId, revisionId, expectedVersion } = body;
+        if (!UUID.test(documentId ?? '') || !UUID.test(revisionId ?? '') || !/^(0|[1-9]\d{0,19})$/.test(String(expectedVersion ?? ''))) {
+          return respond(res, 400, { error: 'Documento, revisión o versión inválidos.' });
+        }
+        const release = await publication.prepareApprovedRelease({ pool, mediaRoot, releaseRoot });
+        if (release.documentId !== documentId || release.revisionId !== revisionId || String(release.version) !== String(expectedVersion)) {
+          throw new ContentError('CONFLICT', 'El contenido cambió durante la preparación. Recargue la página.');
+        }
+        return respond(res, 202, await publication.requestPublication({ pool, releaseRoot, documentId, revisionId,
+          expectedVersion, releaseId: release.releaseId, actorId: identity.actor_id, role: identity.role }));
       }
       if (method === 'POST' && pathname === '/api/content/colegio/drafts') {
         const body = await readJson(req);

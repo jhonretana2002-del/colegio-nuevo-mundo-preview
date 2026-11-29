@@ -39,9 +39,19 @@ export function privateConfig(env = process.env) {
   if (previewFolder === root || previewFolder.startsWith(root + path.sep) || previewFolder === path.parse(previewFolder).root) {
     throw new Error('PREVIEW_ROOT debe estar fuera del repositorio y dentro de una carpeta dedicada.');
   }
+  if (env.RELEASE_ROOT) {
+    if (!path.isAbsolute(env.RELEASE_ROOT)) throw new Error('RELEASE_ROOT debe ser una ruta absoluta.');
+    const releaseFolder = path.resolve(env.RELEASE_ROOT);
+    const mediaFolder = path.resolve(env.MEDIA_ROOT);
+    if (releaseFolder === root || releaseFolder.startsWith(root + path.sep) || releaseFolder === path.parse(releaseFolder).root ||
+        releaseFolder === previewFolder || releaseFolder.startsWith(previewFolder + path.sep) || previewFolder.startsWith(releaseFolder + path.sep) ||
+        releaseFolder === mediaFolder || releaseFolder.startsWith(mediaFolder + path.sep) || mediaFolder.startsWith(releaseFolder + path.sep)) {
+      throw new Error('RELEASE_ROOT debe ser una carpeta dedicada fuera del repositorio, los medios y la vista previa.');
+    }
+  }
   const port = Number(env.PORT ?? 4874);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT inválido.');
-  return { origin: env.PUBLIC_ORIGIN, csrfSecret: env.CSRF_SECRET, mfaKey: env.MFA_ENCRYPTION_KEY, loginLimitSecret: env.LOGIN_LIMIT_SECRET, mediaRoot: env.MEDIA_ROOT, previewRoot: env.PREVIEW_ROOT, port };
+  return { origin: env.PUBLIC_ORIGIN, csrfSecret: env.CSRF_SECRET, mfaKey: env.MFA_ENCRYPTION_KEY, loginLimitSecret: env.LOGIN_LIMIT_SECRET, mediaRoot: env.MEDIA_ROOT, previewRoot: env.PREVIEW_ROOT, releaseRoot: env.RELEASE_ROOT ?? null, port };
 }
 
 export async function servePrivateStatic(req, res, assetRoot = root) {
@@ -105,7 +115,7 @@ if (invokedDirectly) {
   try {
     await pool.query('SELECT 1');
     await getWorking(pool);
-    const server = createPrivateServer({ pool, origin: config.origin, csrfSecret: config.csrfSecret, mfaKey: config.mfaKey, mediaRoot: config.mediaRoot, previewRoot: config.previewRoot, loginGate: createLoginGate(pool, config.loginLimitSecret), trustedProxy: true });
+    const server = createPrivateServer({ pool, origin: config.origin, csrfSecret: config.csrfSecret, mfaKey: config.mfaKey, mediaRoot: config.mediaRoot, previewRoot: config.previewRoot, releaseRoot: config.releaseRoot, loginGate: createLoginGate(pool, config.loginLimitSecret), trustedProxy: true });
     await new Promise((resolve, reject) => server.once('error', reject).listen(config.port, '127.0.0.1', resolve));
     console.log(`Panel privado escuchando en 127.0.0.1:${config.port}, detrás de ${config.origin}`);
     const shutdown = async () => { await new Promise(resolve => server.close(resolve)); await pool.end(); };

@@ -68,6 +68,79 @@ test('login, CSRF y rol se obtienen de sesión, no del cuerpo', async () => {
   });
 });
 
+test('solo Admin solicita desde la API un paquete preparado por el servidor', async () => {
+  const token = 'f'.repeat(64);
+  const documentId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const revisionId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const releaseId = 'c'.repeat(64);
+  const calls = [];
+  let role = 'moderador';
+  await withServer({ releaseRoot: path.resolve('release-test'), stores: {
+    auth: { readSession: async () => ({ actor_id: documentId, role }) },
+    publication: {
+      prepareApprovedRelease: async args => { calls.push({ kind: 'prepare', args }); return { documentId, revisionId, version: '7', releaseId }; },
+      requestPublication: async args => { calls.push({ kind: 'request', args }); return { jobId: revisionId, status: 'pendiente', existing: false }; },
+      getPublicationStatus: async args => { calls.push({ kind: 'status', args }); return { jobId: revisionId, status: 'pendiente' }; },
+    },
+  } }, async base => {
+    const cookie = `__Host-cnm_session=${token}`;
+    const body = JSON.stringify({ documentId, revisionId, expectedVersion: '7', releaseId: 'forged', role: 'admin', actorId: 'forged' });
+    const headers = { origin, cookie, 'content-type': 'application/json' };
+    const me = await fetch(`${base}/api/auth/me`, { headers: { cookie } });
+    const moderatorSession = await me.json();
+    assert.equal(moderatorSession.publicationAvailable, false);
+    const moderatorStatus = await fetch(`${base}/api/content/colegio/publication-status?documentId=${documentId}&revisionId=${revisionId}`, { headers: { cookie } });
+    assert.equal(moderatorStatus.status, 403);
+    const forbidden = await fetch(`${base}/api/content/colegio/publication-request`, { method: 'POST', headers: { ...headers, 'x-csrf-token': moderatorSession.csrfToken }, body });
+    assert.equal(forbidden.status, 403);
+    assert.equal(calls.length, 0);
+    role = 'admin';
+    const identity = await fetch(`${base}/api/auth/me`, { headers: { cookie } });
+    const { csrfToken, publicationAvailable } = await identity.json();
+    assert.equal(publicationAvailable, true);
+    const noCsrf = await fetch(`${base}/api/content/colegio/publication-request`, { method: 'POST', headers, body });
+    assert.equal(noCsrf.status, 403);
+    assert.equal(calls.length, 0);
+    const malformed = await fetch(`${base}/api/content/colegio/publication-request`, { method: 'POST', headers: { ...headers, 'x-csrf-token': csrfToken }, body: JSON.stringify({ documentId: 'bad', revisionId, expectedVersion: '7' }) });
+    assert.equal(malformed.status, 400);
+    assert.equal(calls.length, 0);
+    const accepted = await fetch(`${base}/api/content/colegio/publication-request`, { method: 'POST', headers: { ...headers, 'x-csrf-token': csrfToken }, body });
+    assert.equal(accepted.status, 202);
+    assert.deepEqual(await accepted.json(), { jobId: revisionId, status: 'pendiente', existing: false });
+    assert.deepEqual(calls.map(call => call.kind), ['prepare', 'request']);
+    assert.equal(calls[1].args.releaseId, releaseId);
+    assert.equal(calls[1].args.actorId, documentId);
+    assert.equal(calls[1].args.role, 'admin');
+    const status = await fetch(`${base}/api/content/colegio/publication-status?documentId=${documentId}&revisionId=${revisionId}`, { headers: { cookie } });
+    assert.deepEqual(await status.json(), { jobId: revisionId, status: 'pendiente' });
+    assert.equal(calls[2].args.role, 'admin');
+  });
+});
+
+test('la solicitud rechaza versión obsoleta y requiere configuración privada', async () => {
+  const token = 'e'.repeat(64);
+  const documentId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const revisionId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const auth = { readSession: async () => ({ actor_id: documentId, role: 'admin' }) };
+  const body = JSON.stringify({ documentId, revisionId, expectedVersion: '7' });
+  await withServer({ stores: { auth } }, async base => {
+    const { csrfToken, publicationAvailable } = await (await fetch(`${base}/api/auth/me`, { headers: { cookie: `__Host-cnm_session=${token}` } })).json();
+    assert.equal(publicationAvailable, false);
+    const response = await fetch(`${base}/api/content/colegio/publication-request`, { method: 'POST', headers: { origin, cookie: `__Host-cnm_session=${token}`, 'x-csrf-token': csrfToken, 'content-type': 'application/json' }, body });
+    assert.equal(response.status, 503);
+  });
+  let requested = false;
+  await withServer({ releaseRoot: path.resolve('release-test'), stores: { auth, publication: {
+    prepareApprovedRelease: async () => ({ documentId, revisionId, version: '8', releaseId: 'c'.repeat(64) }),
+    requestPublication: async () => { requested = true; },
+  } } }, async base => {
+    const { csrfToken } = await (await fetch(`${base}/api/auth/me`, { headers: { cookie: `__Host-cnm_session=${token}` } })).json();
+    const response = await fetch(`${base}/api/content/colegio/publication-request`, { method: 'POST', headers: { origin, cookie: `__Host-cnm_session=${token}`, 'x-csrf-token': csrfToken, 'content-type': 'application/json' }, body });
+    assert.equal(response.status, 409);
+    assert.equal(requested, false);
+  });
+});
+
 test('rechaza origen ajeno y límite de intentos', async () => {
   await withServer({ loginGate: async () => false }, async base => {
     const headers = { origin, 'content-type': 'application/json' };

@@ -6,6 +6,18 @@ import { verifyApprovedRelease } from './approved-release.mjs';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const digest = /^[0-9a-f]{64}$/;
 
+export async function getPublicationStatus({ pool, documentId, revisionId, role }) {
+  if (role !== 'admin') throw new ContentError('FORBIDDEN_CHANGE', 'Solo Admin puede consultar una solicitud de publicación.');
+  if (!pool || !uuid.test(documentId ?? '') || !uuid.test(revisionId ?? '')) {
+    throw new ContentError('BAD_REQUEST', 'Documento o revisión inválidos.');
+  }
+  const [jobs] = await pool.execute(
+    `SELECT id, status FROM publish_jobs WHERE document_id = ? AND revision_id = ?
+      ORDER BY created_at DESC, id DESC LIMIT 1`, [documentId, revisionId],
+  );
+  return jobs.length ? { jobId: jobs[0].id, status: jobs[0].status } : { jobId: null, status: null };
+}
+
 // Registra una intención verificable. Ningún paso de esta función activa o despliega archivos.
 export async function requestPublication({ pool, releaseRoot, documentId, revisionId, expectedVersion,
   releaseId, actorId, role, verifyRelease = verifyApprovedRelease }) {

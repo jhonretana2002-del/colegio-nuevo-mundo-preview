@@ -4,7 +4,7 @@ import {invalidMediaChanges} from '../lib/media-policy.mjs';
 import {changedFields} from '../lib/content-policy.mjs';
 import {NEWS_TEMPLATE} from '../lib/content-shape.mjs';
 const $=id=>document.getElementById(id);
-let original,draft,published,undo,active=0,privateMode=false,csrfToken=null,documentId=null,version=null,revisionId=null,revisionStatus=null,reviewReason=null,canSubmit=false,role='admin',fields=[];
+let original,draft,published,undo,active=0,privateMode=false,csrfToken=null,documentId=null,version=null,revisionId=null,revisionStatus=null,reviewReason=null,canSubmit=false,role='admin',fields=[],publicationAvailable=false,publicationRequested=false;
 let availableMedia=[];
 const labels=new Map();
 const get=readPath;
@@ -84,6 +84,8 @@ function renderWorkflow(){
  $('approve-review').hidden=role!=='admin'||revisionStatus!=='en_revision';
  $('approve-review').disabled=changes().length>0;
  $('preview-approved').hidden=revisionStatus!=='aprobado'||changes().length>0;
+ $('publication-box').hidden=role!=='admin'||!publicationAvailable||revisionStatus!=='aprobado'||changes().length>0;
+ $('request-publication').hidden=publicationRequested;
  $('reject-box').hidden=role!=='admin'||revisionStatus!=='en_revision';
  $('reject-review').disabled=changes().length>0;
 }
@@ -103,6 +105,20 @@ async function loadRevisions(){
   if(!items.length)list.append(make('li','Todavía no hay versiones guardadas.'));
   $('revision-history').hidden=false;
  }catch{$('revision-history').hidden=true;}
+}
+async function loadPublicationStatus(){
+ if(!privateMode||role!=='admin'||!publicationAvailable||revisionStatus!=='aprobado')return;
+ try{
+  const params=new URLSearchParams({documentId,revisionId});
+  const response=await fetch(`/api/content/colegio/publication-status?${params}`,{cache:'no-store'});
+  if(response.status===401){showLogin();return;}
+  if(!response.ok)throw Error('Estado no disponible.');
+  const result=await response.json();
+  publicationRequested=['pendiente','ejecutando','exitoso'].includes(result.status);
+  const messages={pendiente:'La solicitud está registrada y espera el despliegue.',ejecutando:'La publicación está en proceso. La página visible aún puede mostrar la versión anterior.',exitoso:'La solicitud figura como completada.',fallido:'La solicitud anterior falló. Puede volver a intentarlo después de revisar el problema.'};
+  $('publication-status').textContent=messages[result.status]??'';
+  renderWorkflow();
+ }catch{$('publication-status').textContent='No se pudo comprobar el estado de la publicación. Intente recargar la página.';}
 }
 function renderPublishedDiff(){
  if(!privateMode||!published)return;
@@ -232,7 +248,7 @@ async function loadContent(){
   $('connection-title').textContent='Esta es una muestra';
   $('connection-text').textContent='Descargue el borrador para conservar sus cambios.';
  }
- original=content;draft=structuredClone(content);
+ original=content;draft=structuredClone(content);publicationRequested=false;$('publication-status').textContent='';
  availableMedia=[];
  try{
   const response=await fetch(privateMode?'/api/media':'../contenido/medios-disponibles.json',{cache:'no-store'});
@@ -244,10 +260,11 @@ async function loadContent(){
  GROUPS.forEach((group,i)=>{const button=make('button',group.title);button.type='button';button.setAttribute('aria-controls','form');button.addEventListener('click',()=>{active=i;render();$('section-title').focus();});$('categories').append(button);});
  original.pendientes.forEach(text=>$('pending').append(make('li',text)));$('workspace').hidden=false;$('form').hidden=false;render();update();renderPublishedDiff();
  await loadRevisions();
+ await loadPublicationStatus();
 }
-function showLogin(){csrfToken=null;documentId=null;version=null;revisionId=null;revisionStatus=null;reviewReason=null;published=null;canSubmit=false;$('workspace').hidden=true;$('login').hidden=false;$('state').textContent='Inicie sesión para editar el contenido.';}
-function configurePrivate(identityRole){
- privateMode=true;role=identityRole;$('login').hidden=true;$('notice').textContent='Sus cambios se guardan como borrador. Revisar o aprobar no modifica todavía la página pública.';
+function showLogin(){csrfToken=null;documentId=null;version=null;revisionId=null;revisionStatus=null;reviewReason=null;published=null;canSubmit=false;publicationAvailable=false;publicationRequested=false;$('workspace').hidden=true;$('login').hidden=false;$('state').textContent='Inicie sesión para editar el contenido.';}
+function configurePrivate(identityRole, canRequestPublication=false){
+ privateMode=true;role=identityRole;publicationAvailable=identityRole==='admin'&&canRequestPublication;$('login').hidden=true;$('notice').textContent='Sus cambios se guardan como borrador. Revisar o aprobar no modifica todavía la página pública.';
  $('connection-title').textContent=`Sesión: ${role==='admin'?'Admin':'Moderador'}`;
  $('connection-text').textContent='Puede guardar sus cambios y continuar más tarde.';
  $('review-help').textContent='Guarde el borrador para conservarlo. La página pública no cambia al guardarlo ni al aprobarlo.';
@@ -259,7 +276,7 @@ $('login').addEventListener('submit',async event=>{
  try{
   const response=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('login-email').value,password:$('login-password').value,totp:$('login-totp').value})});
   if(!response.ok){$('state').textContent=response.status===429?'Demasiados intentos. Intente más tarde.':'No se pudo iniciar sesión. Revise sus credenciales y el código.';return;}
-  const session=await response.json();csrfToken=session.csrfToken;$('login-password').value='';$('login-totp').value='';configurePrivate(session.role);await loadContent();
+  const session=await response.json();csrfToken=session.csrfToken;$('login-password').value='';$('login-totp').value='';configurePrivate(session.role,session.publicationAvailable);await loadContent();
  }catch{$('state').textContent='No se pudo conectar con el servidor.';}
 });
 $('save').addEventListener('click',async()=>{
@@ -270,13 +287,26 @@ $('save').addEventListener('click',async()=>{
   if(response.status===401){showLogin();return;}
   if(response.status===409){$('state').textContent='Otro editor guardó cambios. Recargue la página antes de continuar.';return;}
   if(!response.ok){const result=await response.json();$('state').textContent=result.error??'No se pudo guardar el borrador.';return;}
-  const result=await response.json();version=result.version;revisionId=result.revisionId;revisionStatus='borrador';reviewReason=null;canSubmit=true;original=structuredClone(draft);undo=null;$('review').hidden=true;update();renderPublishedDiff();$('state').textContent='Borrador guardado. Puede enviarlo a revisión.';await loadRevisions();
+  const result=await response.json();version=result.version;revisionId=result.revisionId;revisionStatus='borrador';reviewReason=null;canSubmit=true;publicationRequested=false;$('publication-status').textContent='';original=structuredClone(draft);undo=null;$('review').hidden=true;update();renderPublishedDiff();$('state').textContent='Borrador guardado. Puede enviarlo a revisión.';await loadRevisions();
  }catch{$('state').textContent='No se pudo conectar con el servidor. El borrador sigue en esta pestaña.';}
  finally{$('save').disabled=false;}
 });
 $('submit-review').addEventListener('click',()=>{void changeWorkflow('submit');});
 $('approve-review').addEventListener('click',()=>{void changeWorkflow('approve');});
 $('reject-review').addEventListener('click',()=>{void changeWorkflow('reject');});
+$('request-publication').addEventListener('click',async()=>{
+ if(!privateMode||role!=='admin'||!publicationAvailable||revisionStatus!=='aprobado'||changes().length||!documentId||!revisionId)return;
+ const button=$('request-publication');button.disabled=true;$('publication-status').textContent='Preparando y verificando la versión…';
+ try{
+  const response=await fetch('/api/content/colegio/publication-request',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({documentId,revisionId,expectedVersion:version})});
+  if(response.status===401){showLogin();return;}
+  const result=await response.json();
+  if(response.status===409){$('publication-status').textContent='El contenido cambió. Recargue la página y revise antes de solicitar la publicación.';return;}
+  if(!response.ok){$('publication-status').textContent=result.error??'No se pudo preparar la solicitud.';return;}
+  publicationRequested=true;renderWorkflow();$('publication-status').textContent=result.existing?'Ya había una solicitud para esta versión. Sigue pendiente de despliegue.':'Solicitud registrada. La página pública permanece igual hasta completar el despliegue.';
+ }catch{$('publication-status').textContent='No se pudo conectar con el servidor. Compruebe el estado antes de reintentar.';}
+ finally{button.disabled=false;}
+});
 async function changeWorkflow(action){
  const button=$(action==='submit'?'submit-review':action==='approve'?'approve-review':'reject-review');
  if(!privateMode||changes().length||!revisionId||!version)return;
@@ -301,6 +331,6 @@ try{
  const session=await fetch('/api/auth/me',{cache:'no-store'});
  if(session.status===404){await loadContent();}
  else if(session.status===401){showLogin();}
- else if(session.ok){const identity=await session.json();csrfToken=identity.csrfToken;configurePrivate(identity.role);await loadContent();}
+ else if(session.ok){const identity=await session.json();csrfToken=identity.csrfToken;configurePrivate(identity.role,identity.publicationAvailable);await loadContent();}
  else throw Error('No se pudo comprobar la sesión.');
 }catch{$('state').textContent='No se pudo cargar el editor. Recargue la página o consulte al administrador.';}
