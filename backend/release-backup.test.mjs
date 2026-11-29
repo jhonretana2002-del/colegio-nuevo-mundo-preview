@@ -4,7 +4,7 @@ import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { stagePreview } from './stage-preview.mjs';
-import { activateRelease, prepareRelease, readActiveRelease, verifyActiveRelease } from './release-store.mjs';
+import { activateRelease, prepareRelease, readActiveRelease, restorePreviousRelease, verifyActiveRelease } from './release-store.mjs';
 import { backupReleaseStore } from './release-backup.mjs';
 import { verifyStageManifest } from './stage-manifest.mjs';
 
@@ -39,6 +39,16 @@ test('respalda todas las versiones verificadas y conserva el puntero activo', as
   await verifyStageManifest(path.join(backupRoot, 'versions', first.releaseId), source);
   await verifyStageManifest(path.join(backupRoot, 'versions', second.releaseId), changed);
   await assert.rejects(backupReleaseStore({ releaseRoot, backupRoot }), /ya existe/);
+
+  await rm(first.folder, { recursive: true });
+  await assert.rejects(restorePreviousRelease(releaseRoot));
+  assert.equal((await readActiveRelease(releaseRoot)).releaseId, second.releaseId);
+  const recovered = await prepareRelease({
+    stageRoot: path.join(backupRoot, 'versions', first.releaseId), releaseRoot,
+  });
+  assert.equal(recovered.releaseId, first.releaseId);
+  assert.equal((await restorePreviousRelease(releaseRoot)).releaseId, first.releaseId);
+  await verifyActiveRelease(releaseRoot);
 });
 
 test('un archivo alterado cancela el respaldo sin dejar carpeta parcial', async t => {
