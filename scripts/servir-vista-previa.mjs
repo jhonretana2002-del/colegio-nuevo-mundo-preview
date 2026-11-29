@@ -40,6 +40,9 @@ export function createPreviewHandler(directory, base) {
       if (!info.isFile()) throw new Error('No es archivo.');
       const headers = { 'Content-Type': mime[path.extname(file)], 'Content-Length': info.size,
         'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes' };
+      if (info.size === 0 && !req.headers.range) {
+        res.writeHead(200, headers); res.end(); return;
+      }
       let start = 0; let end = info.size - 1; let status = 200;
       if (req.headers.range) {
         const match = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range);

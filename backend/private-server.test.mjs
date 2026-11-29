@@ -60,4 +60,9 @@ test('rechaza un recurso permitido cuando un enlace sale de la carpeta del proye
   const valid = await fetch(url);
   assert.equal(valid.status, 200);
   assert.equal(await valid.text(), 'recurso del proyecto');
+  await writeFile(path.join(siteRoot, 'admin', 'gestion.js'), '');
+  const empty = await fetch(url);
+  assert.equal(empty.status, 200);
+  assert.equal(await empty.text(), '');
+  assert.equal((await fetch(url, { headers: { range: 'bytes=0-1' } })).status, 416);
 });

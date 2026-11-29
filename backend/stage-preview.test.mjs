@@ -311,4 +311,9 @@ test('la vista previa local sirve páginas y recursos solo bajo el prefijo del s
   await writeFile(path.join(external, 'secret.css'), 'contenido privado');
   await symlink(external, path.join(outputRoot, 'escape'), 'junction');
   assert.equal((await fetch(origin + source.basePath + 'escape/secret.css')).status, 404);
+  await writeFile(path.join(outputRoot, 'empty.css'), '');
+  const empty = await fetch(origin + source.basePath + 'empty.css');
+  assert.equal(empty.status, 200);
+  assert.equal(await empty.text(), '');
+  assert.equal((await fetch(origin + source.basePath + 'empty.css', { headers: { range: 'bytes=0-1' } })).status, 416);
 });

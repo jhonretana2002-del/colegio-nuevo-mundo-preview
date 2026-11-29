@@ -61,6 +61,9 @@ export async function servePrivateStatic(req, res, assetRoot = root) {
     if (!info.isFile()) throw new Error('No es archivo.');
     const headers = { 'Content-Type': mime[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'Accept-Ranges': 'bytes' };
     const range = req.headers.range;
+    if (info.size === 0 && !range) {
+      res.writeHead(200, { ...headers, 'Content-Length': 0 }); res.end(); return;
+    }
     let start = 0;
     let end = info.size - 1;
     if (range) {
