@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { cp, lstat, mkdir, open, readFile, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, open, readFile, readdir, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { verifyStageManifest } from './stage-manifest.mjs';
@@ -22,6 +22,8 @@ async function checkedRoot(folder) {
   return root;
 }
 
+export const validateReleaseRoot = checkedRoot;
+
 function releaseFolder(root, releaseId) {
   if (!releaseIdPattern.test(releaseId ?? '')) throw new Error('Identificador de versión inválido.');
   return path.join(root, 'versions', releaseId);
@@ -33,6 +35,15 @@ async function checkedVersions(root, create = false) {
   const item = await lstat(versions);
   if (!item.isDirectory()) throw new Error('La carpeta de versiones debe ser una carpeta normal, sin enlaces.');
   return versions;
+}
+
+export async function listReleaseVersions(releaseRoot) {
+  const root = await checkedRoot(releaseRoot);
+  const entries = await readdir(await checkedVersions(root), { withFileTypes: true });
+  if (entries.some(entry => !entry.isDirectory() || !releaseIdPattern.test(entry.name))) {
+    throw new Error('La carpeta de versiones contiene una entrada inválida.');
+  }
+  return entries.map(entry => entry.name).sort();
 }
 
 async function releaseDigest(folder) {
