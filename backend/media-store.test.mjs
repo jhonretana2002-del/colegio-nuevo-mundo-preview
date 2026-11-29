@@ -16,10 +16,11 @@ function mp4Box(type, payload) {
   payload.copy(box, 8);
   return box;
 }
-function mp4WithVideoFormat(format, configuration = true, dimensions = true) {
+function mp4WithVideoFormat(format, configuration = true, dimensions = true, parameterSets = false) {
   const visual = Buffer.alloc(78);
   if (dimensions) { visual.writeUInt16BE(640, 24); visual.writeUInt16BE(480, 26); }
-  const sample = mp4Box(format, Buffer.concat([visual, ...(configuration ? [mp4Box('avcC', Buffer.alloc(7))] : [])]));
+  const avcConfig = parameterSets ? Buffer.from([1, 66, 0, 30, 255, 225, 0, 2, 103, 66, 1, 0, 2, 104, 206]) : Buffer.alloc(7);
+  const sample = mp4Box(format, Buffer.concat([visual, ...(configuration ? [mp4Box('avcC', avcConfig)] : [])]));
   const count = Buffer.alloc(8);
   count.writeUInt32BE(1, 4);
   const table = mp4Box('stbl', mp4Box('stsd', Buffer.concat([count, sample])));
@@ -134,11 +135,11 @@ test('rechaza MP4 truncado, sin datos o con solo audio antes de registrarlo', as
   } finally { await rm(mediaRoot, { recursive: true, force: true }); }
 });
 
-test('rechaza un video sin muestra H.264, configuración AVC o dimensiones', async () => {
+test('rechaza un video sin muestra H.264, parámetros AVC, dimensiones o fotogramas declarados', async () => {
   const mediaRoot = await mkdtemp(path.join(tmpdir(), 'cnm-media-'));
   try {
     const db = fakePool();
-    for (const bytes of [mp4WithVideoFormat('hvc1'), mp4WithVideoFormat('avc1', false), mp4WithVideoFormat('avc1'), mp4WithVideoFormat('avc1', true, false)]) {
+    for (const bytes of [mp4WithVideoFormat('hvc1'), mp4WithVideoFormat('avc1', false), mp4WithVideoFormat('avc1'), mp4WithVideoFormat('avc1', true, false), mp4WithVideoFormat('avc1', true, true, true)]) {
       await assert.rejects(uploadMedia(db.pool, request(bytes, 'video/mp4'), { actorId: 'user-1', role: 'admin', mediaRoot }), /H\.264/);
     }
     assert.equal(db.queries.some(item => item.sql.startsWith('INSERT INTO media_assets')), false);

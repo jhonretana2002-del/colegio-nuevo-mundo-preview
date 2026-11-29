@@ -83,6 +83,7 @@ async function validMp4Structure(file, bytes) {
         if (track.type !== 'trak') continue;
         let videoTrack = false;
         let avcTrack = false;
+        let hasSamples = false;
         let trackDimensions = null;
         for await (const child of mp4Boxes(input, track.payload, track.end, budget)) {
           if (child.type !== 'mdia') continue;
@@ -96,6 +97,11 @@ async function validMp4Structure(file, bytes) {
             for await (const info of mp4Boxes(input, media.payload, media.end, budget)) {
               if (info.type !== 'stbl') continue;
               for await (const table of mp4Boxes(input, info.payload, info.end, budget)) {
+                if ((table.type === 'stsz' || table.type === 'stz2') && table.end - table.payload >= 12) {
+                  const count = Buffer.alloc(4);
+                  const { bytesRead } = await input.read(count, 0, 4, table.payload + 8);
+                  if (bytesRead === 4 && count.readUInt32BE(0) > 0) hasSamples = true;
+                }
                 if (table.type !== 'stsd' || table.end - table.payload < 16) continue;
                 const count = Buffer.alloc(4);
                 await input.read(count, 0, 4, table.payload + 4);
@@ -120,7 +126,7 @@ async function validMp4Structure(file, bytes) {
             }
           }
         }
-        if (videoTrack) { hasVideo = true; hasAvc ||= avcTrack; if (avcTrack) dimensions = trackDimensions; }
+        if (videoTrack) { hasVideo = true; hasAvc ||= avcTrack && hasSamples; if (avcTrack && hasSamples) dimensions = trackDimensions; }
       }
     }
     return !first && hasData && hasVideo && hasAvc ? dimensions : null;
