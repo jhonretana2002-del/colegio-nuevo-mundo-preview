@@ -142,6 +142,7 @@ function labelFor(path, content) {
   if (path === 'inicio.video.archivo') return 'Video de la portada';
   if (path === 'inicio.video.poster') return 'Imagen fija de la portada';
   if (path === 'inicio.matricula.imagen') return 'Imagen de fondo de matrícula';
+  if (path === 'paginas.lumi.imagen') return 'Imagen de Lumi';
   if (path === 'inicio.acompanamiento.imagen') return 'Imagen de acompañamiento';
   if (parts[0] === 'paginas') return path === 'paginas.pie.aviso' ? 'Aviso del pie de página' : PAGE_LABELS[key] ?? key;
   if (parts.length === 1) return TITLES[key] ?? key;
@@ -160,6 +161,7 @@ function sectionFor(path, content) {
     if (parts[1] === 'navegacion') return { section: 'paginas.navegacion', sectionTitle: 'Nombre, menú y avisos' };
     if (parts[1] === 'error404') return { section: 'paginas.error404', sectionTitle: 'Página no encontrada' };
     if (parts[1] === 'lumi') {
+      if (parts[2] === 'imagen') return { section: 'paginas.lumi.acceso', sectionTitle: 'Acceso a Lumi' };
       const topic = ['matricula', 'requisitos', 'costos', 'cupos', 'oferta', 'visita'].find(name => parts[2].startsWith(name));
       const titles = { matricula: 'Matrícula', requisitos: 'Requisitos', costos: 'Costos y reserva', cupos: 'Cupos y fechas', oferta: 'Materias e idiomas', visita: 'Visitas' };
       const shell = ['launcherAria','launcherSign','launcherName','minimizeAria','maximizeAria'].includes(parts[2]) ? 'acceso' : parts[2].startsWith('advisor') ? 'asesor' : 'ventana';

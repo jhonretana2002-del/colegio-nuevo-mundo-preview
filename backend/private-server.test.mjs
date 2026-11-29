@@ -25,6 +25,10 @@ test('sirve solo archivos necesarios del panel y respeta rangos de video', async
     assert.equal((await fetch(`${base}/lib/content-policy.mjs`)).status, 200);
     assert.equal((await fetch(`${base}/backend/.env.example`)).status, 404);
     assert.equal((await fetch(`${base}/contenido/colegio.json`)).status, 404);
+    const lumiImage = await fetch(`${base}/colegio-nuevo-mundo-preview/assets/mundito-saludo-4frames.png`);
+    assert.equal(lumiImage.status, 200);
+    assert.equal(lumiImage.headers.get('content-type'), 'image/png');
+    assert.ok((await lumiImage.arrayBuffer()).byteLength > 0);
     assert.equal((await fetch(`${base}/api/auth/me`)).status, 401);
     const video = await fetch(`${base}/colegio-nuevo-mundo-preview/assets/portada/portada-optimizada.mp4`, { headers: { range: 'bytes=0-15' } });
     assert.equal(video.status, 206);

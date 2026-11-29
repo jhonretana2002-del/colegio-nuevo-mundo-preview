@@ -269,6 +269,7 @@
       "volverEnlace": "Volver al inicio"
     },
     "lumi": {
+      "imagen": "assets/mundito-saludo-4frames.png",
       "launcherAria": "Abrir chat con Lumi",
       "launcherSign": "¿Necesitas ayuda?",
       "launcherName": "Lumi",

@@ -80,6 +80,10 @@ test('Moderador solo recibe texto y Admin recibe campos visuales y de estado', (
   assert.equal(moderator.find(field => field.path === 'paginas.lumi.requisitosDespues').group, 'lumi');
   assert.equal(moderator.find(field => field.path === 'paginas.lumi.visitaNota').label, 'Aviso sobre coordinación');
   assert.equal(moderator.find(field => field.path === 'paginas.lumi.launcherSign').sectionTitle, 'Acceso a Lumi');
+  assert.equal(admin.find(field => field.path === 'paginas.lumi.imagen').label, 'Imagen de Lumi');
+  assert.equal(admin.find(field => field.path === 'paginas.lumi.imagen').kind, 'media');
+  assert.equal(admin.find(field => field.path === 'paginas.lumi.imagen').sectionTitle, 'Acceso a Lumi');
+  assert.ok(!moderator.some(field => field.path === 'paginas.lumi.imagen'));
   assert.equal(moderator.find(field => field.path === 'paginas.lumi.advisorAnswer').sectionTitle, 'Consulta con asesor');
   assert.equal(moderator.find(field => field.path === 'paginas.lumi.welcome').sectionTitle, 'Ventana y mensajes');
   assert.equal(moderator.find(field => field.path === 'paginas.error404.volverEnlace').group, 'menu');

@@ -63,6 +63,12 @@ test('solo Admin puede reemplazar el logotipo común a todas las páginas', () =
   assert.deepEqual(validateContentChange('moderador', source, next).rejected, ['paginas.navegacion.imagen', 'inicio.matricula.imagen']);
 });
 
+test('solo Admin puede reemplazar la imagen de Lumi', () => {
+  const next = edit(data => { data.paginas.lumi.imagen = 'estudiantes-480.webp'; });
+  assert.equal(validateContentChange('admin', source, next).allowed, true);
+  assert.deepEqual(validateContentChange('moderador', source, next).rejected, ['paginas.lumi.imagen']);
+});
+
 test('Admin no puede inyectar propiedades desconocidas ni alterar estructuras fijas', () => {
   const next = edit(data => {
     data.inicio.tarjetas[0].estilo = 'otro';

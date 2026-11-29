@@ -20,7 +20,7 @@ const staticPaths = new Set([
   ...Array.from({ length: 5 }, (_, index) => `assets/fuentes/kumbhsans-latin-${index}.woff2`),
   ...Array.from({ length: 4 }, (_, index) => `assets/fuentes/notosans-latin-${index}.woff2`),
 ]);
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.woff2': 'font/woff2' };
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp4': 'video/mp4', '.woff2': 'font/woff2' };
 
 export function privateConfig(env = process.env) {
   const required = ['PUBLIC_ORIGIN', 'CSRF_SECRET', 'MFA_ENCRYPTION_KEY', 'LOGIN_LIMIT_SECRET', 'MEDIA_ROOT', 'PREVIEW_ROOT'];

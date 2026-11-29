@@ -23,6 +23,7 @@ function mediaLabel(item){
  }
  if(item.storageKey.includes('portada-optimizada'))return 'Video actual de portada';
  if(item.storageKey.includes('portada-poster'))return 'Imagen actual de portada';
+ if(item.storageKey.includes('mundito-saludo-4frames'))return 'Imagen actual de Lumi';
  const name=item.storageKey.split('/').at(-1).replace(/\.[^.]+$/,'').replace(/-(640|960|1280|480)$/,'').replaceAll('-',' ');
  const size=/-(640|960|1280|480)\./.exec(item.storageKey)?.[1];
  return `${name[0].toUpperCase()+name.slice(1)}${size?` · ${size} px`:''}`;
@@ -35,6 +36,7 @@ function previewUrl(item){return item?.previewUrl??(item?original.basePath+item.
 function mediaHelp(path){
  if(path==='paginas.navegacion.imagen')return 'Logotipo del encabezado y pie de página. Use una imagen con el emblema completo y revise su tamaño antes de aprobar.';
  if(path==='inicio.matricula.imagen')return 'Imagen para el fondo de matrícula. Prefiera una foto horizontal y revise el texto sobre ella antes de aprobar.';
+ if(path==='paginas.lumi.imagen')return 'Imagen de Lumi. Puede elegir una foto o ilustración cuadrada; una imagen nueva se mostrará sin movimiento.';
  if(path.endsWith('.archivo'))return 'Video MP4 con imagen H.264, de hasta 100 MB. Revise la reproducción antes de aprobar.';
  if(path.endsWith('.poster'))return 'Imagen horizontal para la portada, preferiblemente de proporción 16:9.';
  if(path.includes('.acompanamiento.'))return 'Imagen vertical para el bloque de acompañamiento.';
