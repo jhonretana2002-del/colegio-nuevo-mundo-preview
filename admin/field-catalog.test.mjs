@@ -109,6 +109,21 @@ test('Moderador solo recibe texto y Admin recibe campos visuales y de estado', (
   assert.equal(moderator.find(field => field.path === 'paginas.opiniones.reanudarCarrusel').label, 'Botón para reanudar opiniones');
 });
 
+test('todos los campos visuales del catálogo quedan reservados a Admin', () => {
+  const adminFields = editableFields(content, 'admin');
+  const moderatorPaths = new Set(editableFields(content, 'moderador').map(field => field.path));
+  const visualFields = adminFields.filter(field => field.kind === 'media');
+  assert.ok(visualFields.length >= 10);
+  for (const field of visualFields) {
+    assert.equal(moderatorPaths.has(field.path), false, field.path);
+    const before = readPath(content, field.path);
+    assert.equal(typeof before, 'string', field.path);
+    assert.equal(mayChangeField('moderador', {
+      path: field.path.split('.'), before, after: `${before}nuevo`, kind: 'value',
+    }), false, field.path);
+  }
+});
+
 test('lectura y escritura de rutas conservan la estructura del documento', () => {
   const copy = structuredClone(content);
   writePath(copy, 'oferta.0.items.0', 'Nueva asignatura');
