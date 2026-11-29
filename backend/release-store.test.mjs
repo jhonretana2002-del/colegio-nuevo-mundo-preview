@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { stagePreview } from './stage-preview.mjs';
@@ -80,4 +80,38 @@ test('rechaza carpetas peligrosas y restauración sin anterior', async t => {
   await assert.rejects(prepareRelease({ stageRoot: folder, releaseRoot: path.join(folder, 'inside') }), /separada/);
   await assert.rejects(restorePreviousRelease(path.join(folder, 'empty')), /No hay una versión anterior/);
   await assert.rejects(activateRelease(folder, '../otro'), /Identificador/);
+});
+
+test('una restauración fallida conserva la versión activa', async t => {
+  const folder = await workspace(t);
+  const releaseRoot = path.join(folder, 'releases');
+  const stage = path.join(folder, 'stage');
+  await stagePreview({ content: source, outputRoot: stage });
+  const first = await prepareRelease({ stageRoot: stage, releaseRoot });
+  await activateRelease(releaseRoot, first.releaseId);
+  const changed = structuredClone(source);
+  changed.mision = 'Otra misión aprobada.';
+  const nextStage = path.join(folder, 'next-stage');
+  await stagePreview({ content: changed, outputRoot: nextStage });
+  const second = await prepareRelease({ stageRoot: nextStage, releaseRoot });
+  await activateRelease(releaseRoot, second.releaseId);
+  await writeFile(path.join(first.folder, 'fuentes.css'), 'alterado');
+  await assert.rejects(restorePreviousRelease(releaseRoot), /alterado o incompleto/);
+  assert.equal((await readActiveRelease(releaseRoot)).releaseId, second.releaseId);
+  assert.equal((await readdir(releaseRoot)).includes('.activation.lock'), false);
+});
+
+test('rechaza enlaces en la carpeta de versiones y un puntero inválido', async t => {
+  const folder = await workspace(t);
+  const releaseRoot = path.join(folder, 'releases');
+  const stage = path.join(folder, 'stage');
+  await stagePreview({ content: source, outputRoot: stage });
+  const release = await prepareRelease({ stageRoot: stage, releaseRoot });
+  await writeFile(path.join(releaseRoot, 'active.json'), 'null');
+  await assert.rejects(readActiveRelease(releaseRoot), /inválido/);
+  await rm(path.join(releaseRoot, 'active.json'));
+  await rm(path.join(releaseRoot, 'versions'), { recursive: true });
+  await symlink(stage, path.join(releaseRoot, 'versions'), 'junction');
+  await assert.rejects(prepareRelease({ stageRoot: stage, releaseRoot }), /sin enlaces/);
+  await assert.rejects(activateRelease(releaseRoot, release.releaseId), /sin enlaces/);
 });

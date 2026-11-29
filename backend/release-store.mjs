@@ -27,6 +27,14 @@ function releaseFolder(root, releaseId) {
   return path.join(root, 'versions', releaseId);
 }
 
+async function checkedVersions(root, create = false) {
+  const versions = path.join(root, 'versions');
+  if (create) await mkdir(versions, { recursive: true });
+  const item = await lstat(versions);
+  if (!item.isDirectory()) throw new Error('La carpeta de versiones debe ser una carpeta normal, sin enlaces.');
+  return versions;
+}
+
 async function releaseDigest(folder) {
   await verifyStageManifest(folder);
   return createHash('sha256').update(await readFile(path.join(folder, 'stage-manifest.json'))).digest('hex');
@@ -39,6 +47,7 @@ export async function prepareRelease({ stageRoot, releaseRoot }) {
     throw new Error('La carpeta de versiones debe estar separada de la copia preparada.');
   }
   const releaseId = await releaseDigest(stage);
+  const versions = await checkedVersions(root, true);
   const destination = releaseFolder(root, releaseId);
   const existing = await lstat(destination).catch(error => {
     if (error.code === 'ENOENT') return null;
@@ -49,8 +58,6 @@ export async function prepareRelease({ stageRoot, releaseRoot }) {
     if (await releaseDigest(destination) !== releaseId) throw new Error('La versión existente cambió en disco.');
     return { releaseId, folder: destination, existing: true };
   }
-  const versions = path.join(root, 'versions');
-  await mkdir(versions, { recursive: true });
   const temporary = path.join(versions, `.preparando-${randomUUID()}`);
   try {
     await cp(stage, temporary, { recursive: true, errorOnExist: true, force: false });
@@ -79,6 +86,7 @@ export async function verifyActiveRelease(releaseRoot) {
   const root = await checkedRoot(releaseRoot);
   const state = await readActiveRelease(root);
   if (!state) return null;
+  await checkedVersions(root);
   if (await releaseDigest(releaseFolder(root, state.releaseId)) !== state.releaseId) {
     throw new Error('La versión activa cambió en disco.');
   }
@@ -96,6 +104,7 @@ async function switchRelease(root, choose) {
   try {
     const previous = await readActiveRelease(root);
     const releaseId = choose(previous);
+    await checkedVersions(root);
     const folder = releaseFolder(root, releaseId);
     if (await releaseDigest(folder) !== releaseId) throw new Error('La versión solicitada cambió en disco.');
     if (previous?.releaseId === releaseId) return previous;
