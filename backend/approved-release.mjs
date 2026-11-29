@@ -16,6 +16,13 @@ function approved(revision) {
   return revision;
 }
 
+async function assertCurrent(pool, loadWorking, first) {
+  const current = approved(await loadWorking(pool));
+  if (current.revisionId !== first.revisionId || current.version !== first.version) {
+    throw new ContentError('CONFLICT', 'La revisión aprobada cambió durante la preparación. Vuelva a intentarlo.');
+  }
+}
+
 async function mediaRecords(pool, content) {
   const keys = mediaKeys(content);
   if (!keys.length) return [];
@@ -35,11 +42,9 @@ export async function prepareApprovedRelease({ pool, mediaRoot, releaseRoot, loa
   try {
     const records = await mediaRecords(pool, first.content);
     await buildStage({ content: first.content, outputRoot: stageRoot, mediaRoot, mediaRecords: records });
-    const current = approved(await loadWorking(pool));
-    if (current.revisionId !== first.revisionId || current.version !== first.version) {
-      throw new ContentError('CONFLICT', 'La revisión aprobada cambió durante la preparación. Vuelva a intentarlo.');
-    }
+    await assertCurrent(pool, loadWorking, first);
     const release = await storeRelease({ stageRoot, releaseRoot });
+    await assertCurrent(pool, loadWorking, first);
     const manifest = JSON.parse(await readFile(path.join(release.folder, 'stage-manifest.json'), 'utf8'));
     return { documentId: first.documentId, revisionId: first.revisionId, version: first.version,
       releaseId: release.releaseId, contentSha256: manifest.contentSha256, existing: release.existing };

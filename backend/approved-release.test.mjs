@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { prepareApprovedRelease } from './approved-release.mjs';
@@ -50,6 +51,15 @@ test('rechaza borradores y cambios de revisión sin dejar una versión preparada
   await assert.rejects(stat(releaseRoot), { code: 'ENOENT' });
 });
 
+test('advierte si la aprobación cambia al terminar de copiar el paquete', async t => {
+  const folder = await workspace(t);
+  let reads = 0;
+  await assert.rejects(prepareApprovedRelease({ pool: {}, releaseRoot: path.join(folder, 'releases'),
+    loadWorking: async () => (++reads === 3 ? { ...approved, version: '8' } : approved),
+    storeRelease: async () => ({ folder, releaseId: 'a'.repeat(64), existing: false }),
+  }), /cambió/);
+});
+
 test('un fallo al generar la copia retira el trabajo temporal', async t => {
   const folder = await workspace(t);
   let stageRoot;
@@ -57,4 +67,30 @@ test('un fallo al generar la copia retira el trabajo temporal', async t => {
     loadWorking: async () => approved,
     buildStage: async input => { stageRoot = input.outputRoot; throw new Error('fallo de generación'); } }), /fallo de generación/);
   await assert.rejects(stat(path.dirname(stageRoot)), { code: 'ENOENT' });
+});
+
+test('incluye un archivo visual registrado y rechaza una copia alterada', async t => {
+  const folder = await workspace(t);
+  const mediaRoot = path.join(folder, 'media');
+  await mkdir(mediaRoot);
+  const filename = '11111111-1111-4111-8111-111111111111.webp';
+  const key = `uploads/${filename}`;
+  const bytes = await readFile(new URL('../logo-240.webp', import.meta.url));
+  await writeFile(path.join(mediaRoot, filename), bytes);
+  const changed = structuredClone(content);
+  changed.paginas.navegacion.imagen = key;
+  const row = { storage_key: key, checksum_sha256: createHash('sha256').update(bytes).digest() };
+  const pool = { execute: async (_query, keys) => {
+    assert.deepEqual(keys, [key]);
+    return [[row]];
+  } };
+  const releaseRoot = path.join(folder, 'releases');
+  const input = { pool, mediaRoot, releaseRoot, loadWorking: async () => ({ ...approved, content: changed }) };
+  const result = await prepareApprovedRelease(input);
+  assert.deepEqual(await readFile(path.join(releaseRoot, 'versions', result.releaseId, key)), bytes);
+  assert.equal(await readActiveRelease(releaseRoot), null);
+
+  await writeFile(path.join(mediaRoot, filename), 'archivo alterado');
+  await assert.rejects(prepareApprovedRelease(input), /no coincide con MariaDB/);
+  assert.equal((await readdir(path.join(releaseRoot, 'versions'))).length, 1);
 });
