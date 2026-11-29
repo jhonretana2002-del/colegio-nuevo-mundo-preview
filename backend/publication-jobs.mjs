@@ -100,3 +100,82 @@ export async function failPublicationJob({ pool, jobId, reason }) {
     connection.release();
   }
 }
+
+// Solo un trabajador privado puede llamar esta operación después de confirmar el despliegue real.
+// La comprobación del hosting se inyecta deliberadamente: active.json local no prueba qué sitio ve el público.
+export async function completePublicationJob({ pool, releaseRoot, jobId, verifyDeployment,
+  verifyRelease = verifyApprovedRelease }) {
+  if (!pool || !path.isAbsolute(releaseRoot ?? '') || !uuid.test(jobId ?? '') ||
+      typeof verifyDeployment !== 'function') {
+    throw new ContentError('BAD_REQUEST', 'Faltan el trabajo o la comprobación del despliegue.');
+  }
+  const [candidates] = await pool.execute(
+    'SELECT document_id, revision_id, release_id FROM publish_jobs WHERE id = ?', [jobId],
+  );
+  const candidate = candidates[0];
+  if (!candidate || !digest.test(candidate.release_id ?? '')) {
+    throw new ContentError('NOT_FOUND', 'El trabajo no tiene un paquete preparado.');
+  }
+  const proof = await verifyRelease({ pool, releaseRoot, releaseId: candidate.release_id });
+  if (!digest.test(proof?.contentSha256 ?? '')) {
+    throw new ContentError('INVALID_PACKAGE', 'El paquete no supera la verificación.');
+  }
+  const deployed = await verifyDeployment({ releaseId: candidate.release_id, documentId: candidate.document_id,
+    revisionId: candidate.revision_id });
+  if (deployed?.releaseId !== candidate.release_id || deployed?.confirmed !== true) {
+    throw new ContentError('CONFLICT', 'El despliegue público aún no está confirmado.');
+  }
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [documents] = await connection.execute(
+      'SELECT id, version FROM content_documents WHERE id = ? FOR UPDATE', [candidate.document_id],
+    );
+    if (!documents.length) throw new ContentError('NOT_FOUND', 'Documento inexistente.');
+    const [jobs] = await connection.execute(
+      `SELECT id, document_id, revision_id, requested_by, release_id, content_sha256, document_version, status
+         FROM publish_jobs WHERE id = ? FOR UPDATE`, [jobId],
+    );
+    const job = jobs[0];
+    if (!job || job.status !== 'ejecutando' || job.document_id !== candidate.document_id ||
+        job.revision_id !== candidate.revision_id || job.release_id !== candidate.release_id ||
+        job.content_sha256 !== proof.contentSha256 ||
+        BigInt(job.document_version ?? -1) !== BigInt(documents[0].version)) {
+      throw new ContentError('CONFLICT', 'El trabajo o el contenido cambió antes de confirmar la publicación.');
+    }
+    const [revisions] = await connection.execute(
+      `SELECT r.id, r.status, r.payload FROM content_working w
+         JOIN content_revisions r ON r.document_id = w.document_id AND r.id = w.revision_id
+        WHERE w.document_id = ? FOR UPDATE`, [job.document_id],
+    );
+    const revision = revisions[0];
+    const content = typeof revision?.payload === 'string' ? JSON.parse(revision.payload) : revision?.payload;
+    const currentHash = content && createHash('sha256').update(JSON.stringify(content)).digest('hex');
+    if (!revision || revision.id !== job.revision_id || revision.status !== 'aprobado' ||
+        currentHash !== proof.contentSha256) {
+      throw new ContentError('CONFLICT', 'La aprobación cambió antes de confirmar la publicación.');
+    }
+    await connection.execute(
+      `INSERT INTO content_publications (document_id, revision_id, published_by, published_at)
+       VALUES (?, ?, ?, UTC_TIMESTAMP(6))
+       ON DUPLICATE KEY UPDATE revision_id = VALUES(revision_id), published_by = VALUES(published_by),
+         published_at = VALUES(published_at)`,
+      [job.document_id, job.revision_id, job.requested_by],
+    );
+    await connection.execute(
+      "UPDATE publish_jobs SET status = 'exitoso', finished_at = UTC_TIMESTAMP(6) WHERE id = ?", [jobId],
+    );
+    await connection.execute(
+      `INSERT INTO audit_events (actor_id, action, target_type, target_id, metadata)
+       VALUES (NULL, 'publication.completed', 'publish_job', ?, ?)`,
+      [jobId, JSON.stringify({ releaseId: job.release_id, revisionId: job.revision_id })],
+    );
+    await connection.commit();
+    return { jobId, releaseId: job.release_id, status: 'exitoso' };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
