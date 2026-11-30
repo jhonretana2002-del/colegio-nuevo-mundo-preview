@@ -4,7 +4,7 @@ import {invalidMediaChanges} from '../lib/media-policy.mjs';
 import {changedFields} from '../lib/content-policy.mjs';
 import {NEWS_TEMPLATE} from '../lib/content-shape.mjs';
 const $=id=>document.getElementById(id);
-let original,draft,published,undo,active=0,privateMode=false,csrfToken=null,documentId=null,version=null,revisionId=null,revisionStatus=null,reviewReason=null,canSubmit=false,role='admin',fields=[],publicationAvailable=false,publicationRequested=false;
+let original,draft,published,undo,active=0,privateMode=false,csrfToken=null,documentId=null,version=null,revisionId=null,revisionStatus=null,reviewReason=null,canSubmit=false,role='admin',fields=[],publicationAvailable=false,publicationRequested=false,saving=false;
 let availableMedia=[];
 const labels=new Map();
 const get=readPath;
@@ -221,11 +221,13 @@ function render(focusSection=null){
  });
 }
 $('form').addEventListener('submit',event=>{
- event.preventDefault();const errors=reviewErrors();$('errors').replaceChildren(...errors.map(text=>make('p',text)));$('changes').replaceChildren();
- const items=changes();const display=value=>value&&typeof value==='object'?JSON.stringify(value):value??'Pendiente';
+ event.preventDefault();const errors=reviewErrors();const items=changes();
+ if(privateMode&&!errors.length&&items.length){void saveChanges();return;}
+ $('errors').replaceChildren(...errors.map(text=>make('p',text)));$('changes').replaceChildren();
+ const display=value=>value&&typeof value==='object'?JSON.stringify(value):value??'Pendiente';
  for(const [path,label] of items){const box=make('div',undefined,'change');box.append(make('strong',label),make('p','Original: '+display(get(original,path)),'before'),make('p','Borrador: '+display(get(draft,path))));$('changes').append(box);}
  if(!items.length)$('changes').append(make('p',privateMode?'No hay cambios para guardar.':'No hay cambios por revisar.'));
- $('save').disabled=errors.length>0||items.length===0;$('review').hidden=false;$('review-title').focus();
+ $('review').hidden=false;$('review-title').focus();
 });
 $('undo').addEventListener('click',()=>{if(!undo)return;draft=undo;undo=null;$('review').hidden=true;render();update();});
 async function loadContent(){
@@ -266,8 +268,8 @@ function configurePrivate(identityRole, canRequestPublication=false){
  privateMode=true;role=identityRole;publicationAvailable=identityRole==='admin'&&canRequestPublication;$('login').hidden=true;$('notice').textContent='Sus cambios se guardan como borrador. Revisar o aprobar no modifica todavía la página pública.';
  $('connection-title').textContent=`Sesión: ${role==='admin'?'Admin':'Moderador'}`;
  $('connection-text').textContent='Puede guardar sus cambios y continuar más tarde.';
- $('review-help').textContent='Guarde el borrador para conservarlo. La página pública no cambia al guardarlo ni al aprobarlo.';
- $('save').hidden=false;$('logout').hidden=false;
+ $('review-help').textContent='Corrija los avisos y vuelva a pulsar Guardar cambios. La página pública no cambia al guardar.';
+ $('save').textContent='Guardar cambios';$('logout').hidden=false;
  $('footer').textContent='Los cambios guardados permanecen en el servidor. La publicación se realiza por separado.';
 }
 $('login').addEventListener('submit',async event=>{
@@ -278,18 +280,18 @@ $('login').addEventListener('submit',async event=>{
   const session=await response.json();csrfToken=session.csrfToken;$('login-password').value='';$('login-totp').value='';configurePrivate(session.role,session.publicationAvailable);await loadContent();
  }catch{$('state').textContent='No se pudo conectar con el servidor.';}
 });
-$('save').addEventListener('click',async()=>{
- const errors=reviewErrors();if(errors.length||!changes().length)return;
- $('save').disabled=true;$('state').textContent='Guardando borrador…';
+async function saveChanges(){
+ if(!privateMode||saving||reviewErrors().length||!changes().length)return;
+ saving=true;$('save').disabled=true;$('state').textContent='Guardando cambios…';
  try{
   const response=await fetch('/api/content/colegio/drafts',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({documentId,expectedVersion:version,content:draft})});
   if(response.status===401){showLogin();return;}
   if(response.status===409){$('state').textContent='Otro editor guardó cambios. Recargue la página antes de continuar.';return;}
   if(!response.ok){const result=await response.json();$('state').textContent=result.error??'No se pudo guardar el borrador.';return;}
-  const result=await response.json();version=result.version;revisionId=result.revisionId;revisionStatus='borrador';reviewReason=null;canSubmit=true;publicationRequested=false;$('publication-status').textContent='';original=structuredClone(draft);undo=null;$('review').hidden=true;update();renderPublishedDiff();$('state').textContent='Borrador guardado. Puede enviarlo a revisión.';await loadRevisions();
+  const result=await response.json();version=result.version;revisionId=result.revisionId;revisionStatus='borrador';reviewReason=null;canSubmit=true;publicationRequested=false;$('publication-status').textContent='';original=structuredClone(draft);undo=null;$('review').hidden=true;update();renderPublishedDiff();$('state').textContent='Cambios guardados. Puede enviarlos a revisión.';await loadRevisions();
  }catch{$('state').textContent='No se pudo conectar con el servidor. El borrador sigue en esta pestaña.';}
- finally{$('save').disabled=false;}
-});
+ finally{saving=false;$('save').disabled=false;}
+}
 $('submit-review').addEventListener('click',()=>{void changeWorkflow('submit');});
 $('approve-review').addEventListener('click',()=>{void changeWorkflow('approve');});
 $('reject-review').addEventListener('click',()=>{void changeWorkflow('reject');});

@@ -2,7 +2,7 @@
 
 ## Entrega disponible
 
-La ruta `/admin/` contiene un prototipo de edición de borradores. Organiza Inicio, Menú y encabezado, Conócenos, Oferta educativa, Vida en el colegio, Admisiones, Contacto, Opiniones, Noticias y Lumi. Dentro de cada categoría hay apartados que se abren al tocarlos, con nombres cotidianos. Los títulos, introducciones y resúmenes de las seis páginas interiores se editan en su categoría. También se editan enlaces de texto de Inicio, presentación e invitaciones de Opiniones, títulos de secciones, pasos y avisos de Admisiones, notas de Contacto, encabezados del pie, Noticias y las preguntas frecuentes de Lumi. El lema existente en Conócenos se refleja en el pie de todas las páginas. Admin puede modificar texto, estados e imágenes o videos; Moderador solo recibe campos textuales. Permite revisar diferencias y deshacer el último cambio. En el panel conectado, Guardar borrador conserva el trabajo en MariaDB; Publicar en la página inicia la publicación después de aprobarlo.
+La ruta `/admin/` contiene un prototipo de edición de borradores. Organiza Inicio, Menú y encabezado, Conócenos, Oferta educativa, Vida en el colegio, Admisiones, Contacto, Opiniones, Noticias y Lumi. Dentro de cada categoría hay apartados que se abren al tocarlos, con nombres cotidianos. Los títulos, introducciones y resúmenes de las seis páginas interiores se editan en su categoría. También se editan enlaces de texto de Inicio, presentación e invitaciones de Opiniones, títulos de secciones, pasos y avisos de Admisiones, notas de Contacto, encabezados del pie, Noticias y las preguntas frecuentes de Lumi. El lema existente en Conócenos se refleja en el pie de todas las páginas. Admin puede modificar texto, estados e imágenes o videos; Moderador solo recibe campos textuales. Permite revisar diferencias y deshacer el último cambio. En el panel conectado, «Guardar cambios» conserva el trabajo en MariaDB; «Aplicar cambios a la página» inicia la publicación después de aprobarlo.
 
 En Noticias, Admin agrega o quita publicaciones y puede elegir una imagen para cada una. Cada noticia requiere fecha, título, resumen y texto; la imagen es opcional y, si se usa, necesita una descripción. Moderador puede corregir los textos de una publicación existente, sin cambiar su fecha, imagen ni la cantidad de noticias. El panel admite hasta 30 noticias en una revisión. Prepararlas no modifica la página pública: el contenido aprobado se revisa en la vista previa privada y Admin decide cuándo publicarlo.
 
@@ -31,11 +31,11 @@ El editor muestra la lista pendiente y no la convierte automáticamente en infor
 ## Secuencia para el propietario
 
 1. Elegir una categoría y editar sus campos.
-2. Seleccionar «Revisar borrador» y comprobar el original frente al texto propuesto.
-3. Corregir los avisos de validación. En el panel conectado al servidor, pulsar «Guardar borrador»; no se descarga ningún archivo.
+2. En el panel conectado, pulsar «Guardar cambios». Si hay datos por corregir, el panel los muestra antes de guardar. La muestra de GitHub Pages solo permite revisar cambios.
+3. Corregir los avisos de validación y volver a pulsar «Guardar cambios». No se descarga ningún archivo ni cambia todavía la página pública.
 4. En el panel privado, enviar el borrador a revisión. Admin compara la versión guardada con el contenido público y la aprueba o la devuelve explicando qué corregir.
 5. Si se devuelve, ajustar los campos, guardar una versión nueva y enviarla nuevamente. El historial muestra las últimas 20 versiones y el motivo de devolución.
-6. Después de revisar la vista previa y aprobar el contenido, Admin pulsa «Publicar en la página». El servidor prepara la versión, la muestra públicamente, la comprueba y restaura la anterior si falla.
+6. Después de revisar la vista previa y aprobar el contenido, Admin pulsa «Aplicar cambios a la página». El servidor prepara la versión, la muestra públicamente, la comprueba y restaura la anterior si falla.
 
 En GitHub Pages la recarga vuelve a los datos originales; el modo de muestra no conserva cambios. Allí se pueden seleccionar archivos ya incluidos en la muestra. En el servidor privado, Admin también puede elegir un archivo nuevo de su equipo, esperar a que termine la carga, revisar el cambio y guardar el borrador. Moderador no ve el control para subir archivos. La carga y el guardado se han probado con dobles de MariaDB, pero no con una instancia real ni con el despliegue final.
 
