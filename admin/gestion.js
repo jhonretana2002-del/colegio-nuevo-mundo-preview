@@ -224,14 +224,10 @@ $('form').addEventListener('submit',event=>{
  event.preventDefault();const errors=reviewErrors();$('errors').replaceChildren(...errors.map(text=>make('p',text)));$('changes').replaceChildren();
  const items=changes();const display=value=>value&&typeof value==='object'?JSON.stringify(value):value??'Pendiente';
  for(const [path,label] of items){const box=make('div',undefined,'change');box.append(make('strong',label),make('p','Original: '+display(get(original,path)),'before'),make('p','Borrador: '+display(get(draft,path))));$('changes').append(box);}
- if(!items.length)$('changes').append(make('p',privateMode?'No hay cambios para guardar.':'No hay cambios para descargar.'));
- $('download').disabled=errors.length>0||items.length===0;$('save').disabled=errors.length>0||items.length===0;$('review').hidden=false;$('review-title').focus();
+ if(!items.length)$('changes').append(make('p',privateMode?'No hay cambios para guardar.':'No hay cambios por revisar.'));
+ $('save').disabled=errors.length>0||items.length===0;$('review').hidden=false;$('review-title').focus();
 });
 $('undo').addEventListener('click',()=>{if(!undo)return;draft=undo;undo=null;$('review').hidden=true;render();update();});
-$('download').addEventListener('click',()=>{
- if(reviewErrors().length||!changes().length)return;
- const url=URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)+'\n'],{type:'application/json'}));const anchor=make('a');anchor.href=url;anchor.download='colegio-borrador.json';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('state').textContent='Borrador descargado · pendiente de revisión';
-});
 async function loadContent(){
  let content;
  if(privateMode){
@@ -249,7 +245,7 @@ async function loadContent(){
   if(!response.ok)throw Error('No se pudo cargar el contenido.');content=await response.json();
   published=structuredClone(content);
   $('connection-title').textContent='Esta es una muestra';
-  $('connection-text').textContent='Descargue el borrador para conservar sus cambios.';
+  $('connection-text').textContent='Esta muestra permite explorar el editor. El guardado y la publicación estarán disponibles en el servidor.';
  }
  original=content;draft=structuredClone(content);publicationRequested=false;$('publication-status').textContent='';
  availableMedia=[];
@@ -271,7 +267,7 @@ function configurePrivate(identityRole, canRequestPublication=false){
  $('connection-title').textContent=`Sesión: ${role==='admin'?'Admin':'Moderador'}`;
  $('connection-text').textContent='Puede guardar sus cambios y continuar más tarde.';
  $('review-help').textContent='Guarde el borrador para conservarlo. La página pública no cambia al guardarlo ni al aprobarlo.';
- $('download').hidden=true;$('save').hidden=false;$('logout').hidden=false;
+ $('save').hidden=false;$('logout').hidden=false;
  $('footer').textContent='Los cambios guardados permanecen en el servidor. La publicación se realiza por separado.';
 }
 $('login').addEventListener('submit',async event=>{

@@ -10,7 +10,7 @@ El inicio incluye una portada audiovisual de ancho completo, presentación breve
 
 ## Gestión de contenidos
 
-El acceso `/admin/` incluye un prototipo para preparar, revisar y descargar borradores de contenido en GitHub Pages. Su conexión con la API privada para autenticación, guardado, revisión con devolución motivada e historial está preparada en `backend/`, pero aún no se ha desplegado ni probado con MariaDB real. No publica cambios. Consultar `GUIA_GESTION_CONTENIDOS.md` para los campos disponibles y la validación institucional pendiente.
+El acceso `/admin/` incluye una muestra para explorar los campos y revisar cambios en GitHub Pages. Su conexión con la API privada para autenticación, guardado, revisión con devolución motivada e historial está preparada en `backend/`, pero aún no se ha desplegado ni probado con MariaDB real. El guardado en MariaDB y la publicación visible requieren instalar el servidor privado. Consultar `GUIA_GESTION_CONTENIDOS.md` para los campos disponibles y la validación institucional pendiente.
 
 Las fases 1 y 2 del panel están concluidas en código y pruebas locales. La fase 3 ya incluye servicio público, publicación automática y restauración comprobada; falta cerrar el recorrido integral y la revisión final antes de declarar lista la entrega. La conexión a MariaDB real se hará como último paso técnico de la instalación. Consultar `AVANCE_PANEL_ADMINISTRATIVO.md`, `LISTA_PARA_INSTALAR.md` e `INSTALACION_SERVIDOR.md`.
 
