@@ -274,9 +274,9 @@
       }
     }
     const text = ['Hola, quisiera información sobre admisiones del Colegio Nuevo Mundo.',
-      'Nombre del encargado: '+value('name'), 'Teléfono: '+value('phone'),
+      'Nombre: '+value('name'), 'Consulta como: '+value('role'), 'Teléfono: '+value('phone'),
       value('email') ? 'Correo: '+value('email') : '', 'Nivel de interés: '+value('level'),
-      'Consulta: '+value('message')].filter(Boolean).join('\n');
+      'Comentario o consulta: '+value('message')].filter(Boolean).join('\n');
     preview.textContent = text;
     whatsapp.href = 'https://wa.me/'+form.dataset.whatsapp+'?text='+encodeURIComponent(text);
     review.hidden = false;
