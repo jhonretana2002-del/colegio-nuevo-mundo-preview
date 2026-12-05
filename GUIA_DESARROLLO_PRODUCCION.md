@@ -16,6 +16,7 @@ Para aplicar hoy un borrador aprobado, un responsable técnico debe incorporarlo
 - Selección y vista previa de reemplazos para escudo, favicon, video, póster, tarjetas, galería, imagen de admisiones y personaje de Lumi. Cada campo indica formatos y tamaño recomendados; el archivo local puede descargarse para acompañar el JSON. `visual.css` se regenera desde los colores y recursos de la fuente.
 - Edición de la bienvenida, respuesta sin coincidencias, mensajes de asesor, preguntas, títulos cortos, palabras clave, respuestas y destinos de Lumi.
 - Revisión de diferencias, validación básica, deshacer, guardado local y exportación JSON. El borrador local permanece identificado como **sin publicar**.
+- Si cambia la versión del contenido y un borrador local deja de ser compatible, el panel permite descargarlo antes de continuar. La bandeja muestra un error de conexión si una API privada falla, en vez de sustituir solicitudes reales por ejemplos ficticios.
 - Generación y pruebas del sitio con una sola fuente de contenido.
 
 **Para cerrar la fase:**

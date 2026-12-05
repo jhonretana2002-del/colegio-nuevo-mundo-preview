@@ -2,6 +2,7 @@ import {validateDraft} from './validacion.mjs';
 import {saveFile,getFile,filePath} from './archivos.mjs';
 const $=id=>document.getElementById(id);
 const demoKey='cnm-panel-borrador-v2';
+const rescueKey='cnm-panel-borrador-rescate-v1';
 const groups=[
  ['Inicio','Un mensaje breve para orientar a las familias. El material multimedia definitivo requiere autorización.',[['inicio.antetitulo','Frase superior'],['inicio.titulo.0','Título · primera línea'],['inicio.titulo.1','Título · segunda línea'],['inicio.titulo.2','Título · tercera línea'],['inicio.descripcion','Descripción de portada','text'],['inicio.introduccion.titulo','Título de presentación'],['inicio.introduccion.texto','Presentación breve','text']]],
  ['Conócenos','Las modificaciones de los textos institucionales deben ser revisadas por Dirección.',[['nombre','Nombre del colegio'],['quienesSomos','Quiénes somos','text'],['mision','Misión','text'],['vision','Visión','text']]],
@@ -20,6 +21,7 @@ const get=(obj,path)=>path.split('.').reduce((value,key)=>value[key],obj);
 function set(path,value){const parts=path.split('.');const key=parts.pop();parts.reduce((node,key)=>node[key],draft)[key]=value;}
 function make(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
 const changes=()=>[...labels].filter(([path])=>JSON.stringify(get(original,path))!==JSON.stringify(get(draft,path)));
+function downloadJson(content,name){const blob=new Blob([JSON.stringify(content,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const link=make('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 function update(){
  $('preview-eyebrow').textContent=draft.inicio.antetitulo;$('preview-title').textContent=draft.inicio.titulo.join('\n');$('preview-description').textContent=draft.inicio.descripcion;
  const n=changes().length;$('state').textContent=n?`${n} ${n===1?"campo modificado":"campos modificados"} · ${savedDraft?'borrador local guardado':'sin guardar'} · sin publicar`:'Contenido original · sin cambios';$('undo').disabled=!undo;$('discard').disabled=!n&&!savedDraft;$('quick-save').disabled=!n||savedDraft;
@@ -92,12 +94,17 @@ $('download').addEventListener('click',saveDraft);
 $('export').addEventListener('click',async()=>{
  if(validateDraft(draft).length||!changes().length)return;
  for(const [path] of groups[6][2].filter(field=>field[2]==='media')){const value=get(draft,path);if(value.startsWith('assets/cargas/')&&!await getFile(value).catch(()=>null)){$('errors').textContent='Falta un archivo seleccionado en este navegador. Vuelva a elegirlo antes de exportar.';return;}}
- const blob=new Blob([JSON.stringify(draft,null,2)+'\n'],{type:'application/json'});
- const url=URL.createObjectURL(blob);const link=make('a');link.href=url;link.download='colegio-borrador.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ downloadJson(draft,'colegio-borrador.json');
 });
 try{
  const response=await fetch('../contenido/colegio.json',{cache:'no-store'});if(!response.ok)throw Error();const source=await response.json();original=source;sourceSnapshot=JSON.stringify(source);draft=structuredClone(source);
- try{const saved=JSON.parse(localStorage.getItem(demoKey));if(saved?.sourceSnapshot===sourceSnapshot&&saved.content?.basePath===source.basePath&&saved.content?.publicUrl===source.publicUrl&&saved.content?.visual&&saved.content?.bot&&!validateDraft(saved.content).length){draft=structuredClone(saved.content);savedDraft=true;}}catch{}
+ try{
+  const saved=JSON.parse(localStorage.getItem(demoKey));
+  if(saved?.sourceSnapshot===sourceSnapshot&&saved.content?.basePath===source.basePath&&saved.content?.publicUrl===source.publicUrl&&saved.content?.visual&&saved.content?.bot&&!validateDraft(saved.content).length){draft=structuredClone(saved.content);savedDraft=true;}
+  else if(saved?.content&&!localStorage.getItem(rescueKey))localStorage.setItem(rescueKey,JSON.stringify(saved.content));
+  const previous=JSON.parse(localStorage.getItem(rescueKey));
+  if(previous){const banner=$('stale-draft');banner.replaceChildren(make('p','Se conservó una copia de un borrador anterior que no se pudo cargar. Puede descargarla antes de descartarla.'));const download=make('button','Descargar borrador anterior');download.type='button';download.addEventListener('click',()=>downloadJson(previous,'colegio-borrador-anterior.json'));const remove=make('button','Descartar copia anterior');remove.type='button';remove.addEventListener('click',()=>{localStorage.removeItem(rescueKey);banner.hidden=true;});banner.append(download,remove);banner.hidden=false;}
+ }catch{}
  original.oferta.forEach((item,i)=>groups[3][2].push([`oferta.${i}.items`,item.titulo,'list']));original.admisiones.aranceles.forEach((fee,i)=>groups[4][2].push([`admisiones.aranceles.${i}.monto`,fee.rubro+' · monto','number']));
  groups[5][2].push(['propuesta','Nuestra propuesta','list']);
  original.beneficios.forEach((item,i)=>groups[5][2].push([`beneficios.${i}.titulo`,`Beneficio ${i+1} · título`],[`beneficios.${i}.descripcion`,`Beneficio ${i+1} · descripción`,'text']));

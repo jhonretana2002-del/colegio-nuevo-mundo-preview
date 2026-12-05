@@ -1,6 +1,6 @@
 const database='cnm-borrador-archivos-v1';
 function open(){return new Promise((resolve,reject)=>{const request=indexedDB.open(database,1);request.onupgradeneeded=()=>request.result.createObjectStore('archivos');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
-async function operation(mode,method,key,value){const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction('archivos',mode);const request=method==='put'?tx.objectStore('archivos').put(value,key):tx.objectStore('archivos')[method](key);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);tx.oncomplete=()=>db.close();tx.onerror=()=>reject(tx.error);});}
+async function operation(mode,method,key,value){const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction('archivos',mode);let result;const request=method==='put'?tx.objectStore('archivos').put(value,key):tx.objectStore('archivos')[method](key);request.onsuccess=()=>{result=request.result;};tx.oncomplete=()=>{db.close();resolve(result);};tx.onabort=()=>{db.close();reject(tx.error??Error('No se pudo guardar el archivo.'));};tx.onerror=()=>{};});}
 export const saveFile=(path,file)=>operation('readwrite','put',path,file);
 export const getFile=path=>operation('readonly','get',path);
 export const deleteFile=path=>operation('readwrite','delete',path);
