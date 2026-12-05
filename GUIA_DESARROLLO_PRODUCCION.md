@@ -4,7 +4,7 @@ Esta guía usa el repositorio de GitHub como base de desarrollo y conserva la po
 
 ## Estado actual
 
-El sitio público sigue siendo una vista previa estática. `/admin/` permite editar y revisar borradores de texto, multimedia, colores y preguntas de Lumi; puede guardarlos en el navegador y exportar `colegio-borrador.json`. El selector multimedia conserva el archivo elegido en el almacenamiento local del navegador y permite descargarlo con el nombre indicado en el borrador. **Guardar o exportar no modifica GitHub ni publica el sitio.** Para incorporar un reemplazo hoy, exporte el JSON y descargue cada archivo seleccionado; un responsable debe añadirlos al repositorio respetando sus rutas. El panel público no solicita ni almacena claves de GitHub.
+El sitio público sigue siendo una vista previa estática. `/admin/` permite editar y revisar borradores de texto, multimedia, colores y preguntas de Lumi; puede guardarlos en el navegador y exportar `colegio-borrador.json`. El selector multimedia conserva el archivo elegido en el almacenamiento local del navegador y permite descargarlo con el nombre indicado en el borrador. **Guardar o exportar no modifica GitHub ni publica el sitio.** Para incorporar un reemplazo hoy, exporte el JSON y descargue cada archivo seleccionado; un responsable debe añadirlos al repositorio respetando sus rutas. El panel público no solicita ni almacena claves de GitHub. La bandeja `/admin/admisiones.html` está preparada para el servidor privado; GitHub Pages no recibe solicitudes y el formulario público actual solo abre WhatsApp.
 
 Para aplicar hoy un borrador aprobado, un responsable técnico debe incorporarlo a `contenido/colegio.json`, subir los archivos multimedia correspondientes, ejecutar la generación y las verificaciones, y publicar el commit en `main`. La publicación automática desde el panel pertenece a la fase 2.
 
@@ -43,6 +43,11 @@ GitHub Pages no ejecuta un servidor ni acepta escrituras desde `/admin/`. El bot
 | `POST /api/admin/preview` | Generar una vista temporal del borrador, sin publicar. |
 | `POST /api/admin/publish` | Validar, generar, verificar y promover una revisión aprobada. |
 | `POST /api/admin/rollback` | Restaurar una revisión publicada anterior con trazabilidad. |
+| `POST /api/admissions` | Registrar una solicitud de información tras consentimiento expreso y devolver un identificador. |
+| `GET /api/admin/admissions` | Listar solicitudes para personal de Admisiones autenticado; filtros y paginación en servidor. |
+| `PATCH /api/admin/admissions/{id}` | Cambiar estado con revisión para evitar sobrescribir trabajo de otra persona. |
+
+**Bandeja de admisiones:** la interfaz ya contempla solicitudes nuevas, en contacto y resueltas; muestra fecha, nombre, teléfono, correo opcional, nivel y consulta. El servidor debe autenticar antes de devolver cualquier registro, limitar acceso por rol, validar longitudes y formatos, controlar abuso del formulario público, registrar cambios y fijar una política de conservación y eliminación. La página de GitHub no debe recibir ni guardar datos personales. El formulario público cambiará su texto y su acción a “Enviar solicitud” únicamente cuando `POST /api/admissions` esté operativo y haya información de privacidad y consentimiento aprobados; hasta entonces continúa el envío voluntario por WhatsApp.
 
 **Flujo del botón:** editar → guardar borrador → revisar vista previa y diferencias → aplicar → mostrar revisión, estado y enlace público. El servidor debe rechazar borradores inválidos, conflictos de revisión y recursos faltantes. La operación de publicación debe ser idempotente y atómica: generar en un directorio temporal, ejecutar verificaciones, promover la versión completa y conservar la anterior para volver atrás. Una publicación fallida no debe dejar páginas mezcladas de dos versiones.
 

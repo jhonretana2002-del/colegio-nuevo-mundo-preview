@@ -12,6 +12,8 @@ El inicio incluye una portada audiovisual de ancho completo, presentación breve
 
 El acceso `/admin/` permite editar textos, elegir imágenes y videos de reemplazo, ajustar colores y modificar respuestas de Lumi. Guarda el borrador y los archivos elegidos en este navegador; permite exportar el JSON y descargar cada archivo. No guarda en el servidor ni publica cambios. Consultar `GUIA_DESARROLLO_PRODUCCION.md` para las fases completas de edición, publicación privada y lanzamiento.
 
+La bandeja `/admin/admisiones.html` está preparada para el servicio privado de solicitudes. En esta vista previa no recibe datos personales: el formulario de admisiones actual prepara un mensaje que la familia decide enviar por WhatsApp.
+
 ## Lumi
 
 El asistente de matrícula se llama Lumi. El botón conserva el personaje y el emblema de la imagen de referencia; la mano se recorta en una capa y gira suavemente sobre la muñeca. El aro dorado, la cabeza y el cuerpo permanecen estables. La preferencia de reducir movimiento desactiva el saludo.
