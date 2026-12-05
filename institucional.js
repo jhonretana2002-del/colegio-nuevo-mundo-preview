@@ -7,17 +7,19 @@
   const menu = document.getElementById('nav');
   const menuButton = document.querySelector('.menu-toggle');
   const navGroups = [...document.querySelectorAll('[data-nav-group]')];
+  const mobileNav = matchMedia('(max-width: 1040px)');
+  const touchNav = matchMedia('(hover: none)');
   const submenuAnimations = new WeakMap();
   const setSubmenu = (group, open) => {
-    const toggle = group.querySelector('.submenu-toggle');
+    const trigger = group.querySelector('.nav-parent > a');
     const panel = group.querySelector('.nav-submenu');
     const previous = submenuAnimations.get(panel);
-    if (toggle.getAttribute('aria-expanded') === String(open) && !previous) return;
+    if (trigger.getAttribute('aria-expanded') === String(open) && !previous) return;
     const startHeight = panel.hidden ? 0 : panel.getBoundingClientRect().height;
     const startOpacity = panel.hidden ? 0 : Number.parseFloat(getComputedStyle(panel).opacity);
     previous?.cancel();
     submenuAnimations.delete(panel);
-    toggle.setAttribute('aria-expanded', String(open));
+    trigger.setAttribute('aria-expanded', String(open));
     panel.inert = !open;
     if (open) panel.hidden = false;
     if (motion.matches || !panel.animate) {
@@ -43,11 +45,32 @@
     if (group !== except) setSubmenu(group, false);
   });
   document.querySelector('.site-header')?.classList.add('navigation-ready');
+  let suppressFocusOpen = false;
   navGroups.forEach(group => {
-    const toggle = group.querySelector('.submenu-toggle');
-    toggle.hidden = false;
-    toggle.addEventListener('click', () => {
-      const open = toggle.getAttribute('aria-expanded') !== 'true';
+    const trigger = group.querySelector('.nav-parent > a');
+    const panel = group.querySelector('.nav-submenu');
+    trigger.setAttribute('aria-controls', panel.id);
+    trigger.setAttribute('aria-expanded', 'false');
+    group.addEventListener('pointerenter', event => {
+      if (event.pointerType === 'touch' || mobileNav.matches || touchNav.matches) return;
+      closeSubmenus(group);
+      setSubmenu(group, true);
+    });
+    group.addEventListener('pointerleave', event => {
+      if (event.pointerType !== 'touch' && !mobileNav.matches && !touchNav.matches) setSubmenu(group, false);
+    });
+    group.addEventListener('focusin', () => {
+      if (suppressFocusOpen || mobileNav.matches || touchNav.matches) return;
+      closeSubmenus(group);
+      setSubmenu(group, true);
+    });
+    group.addEventListener('focusout', event => {
+      if (!group.contains(event.relatedTarget) && !mobileNav.matches && !touchNav.matches) setSubmenu(group, false);
+    });
+    trigger.addEventListener('click', event => {
+      if (!mobileNav.matches && !touchNav.matches) return;
+      event.preventDefault();
+      const open = trigger.getAttribute('aria-expanded') !== 'true';
       closeSubmenus(group);
       setSubmenu(group, open);
     });
@@ -89,11 +112,19 @@
     if (!open) closeSubmenus();
     setMenu(open);
   });
-  menu?.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
+  menu?.querySelectorAll('a').forEach(link => link.addEventListener('click', event => {
+    if (!event.defaultPrevented) closeMenu();
+  }));
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
-    const open = navGroups.find(group => group.querySelector('.submenu-toggle').getAttribute('aria-expanded') === 'true');
-    if (open) { closeSubmenus(); open.querySelector('.submenu-toggle').focus(); return; }
+    const open = navGroups.find(group => group.querySelector('.nav-parent > a').getAttribute('aria-expanded') === 'true');
+    if (open) {
+      suppressFocusOpen = true;
+      closeSubmenus();
+      open.querySelector('.nav-parent > a').focus();
+      queueMicrotask(() => { suppressFocusOpen = false; });
+      return;
+    }
     if (menu?.classList.contains('open')) { closeMenu(); menuButton.focus(); }
   });
   document.addEventListener('pointerdown', event => {
