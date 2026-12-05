@@ -1,20 +1,41 @@
 const $=id=>document.getElementById(id);
-const text=(tag,value)=>{const element=document.createElement(tag);element.textContent=value??'';return element;};
-let selected=null;
-const demo={id:'ejemplo-local',demo:true,createdAt:'05/12/2026, 10:30 a. m. (simulada)',name:'Persona de ejemplo',phone:'0000-0000',email:'ejemplo@invalid.example',role:'Madre, padre o encargado',level:'III Ciclo',message:'Quisiera conocer los requisitos de ingreso y coordinar una visita. ¿Qué fechas están disponibles?',status:'nueva'};
-function show(record){selected=record;$('detail-title').textContent=record.demo?'Solicitud de prueba':'Solicitud';$('inbox-fields').replaceChildren();for(const [label,value] of [['Recibida',record.createdAt],['Nombre',record.name],['Quién consulta',record.role||'No indicado'],['Teléfono',record.phone],['Correo',record.email||'No indicado'],['Nivel',record.level],['Comentario o consulta',record.message]]){const term=text('dt',label),description=text('dd',value);$('inbox-fields').append(term,description);}$('inbox-status').value=record.status;$('inbox-status').disabled=Boolean(record.demo);$('inbox-save').disabled=Boolean(record.demo);$('detail-state').textContent=record.demo?'Solicitud ficticia para conocer la bandeja. No se recibió de una familia ni se puede guardar.':'';$('inbox-detail').hidden=false;}
-async function load(){
- $('inbox-state').textContent='Comprobando conexión con la bandeja privada…';
- try{
-  const response=await fetch('../api/admin/admissions',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
-  if(!response.ok)throw Error('offline');const payload=await response.json();if(!Array.isArray(payload.items))throw Error('format');
-  const records=payload.items.filter(item=>item&&typeof item.id==='string'&&['nueva','en_contacto','resuelta'].includes(item.status)&&['name','phone','level','message','createdAt'].every(key=>typeof item[key]==='string'));
-  const filtered=records.filter(item=>!$('inbox-filter').value||item.status===$('inbox-filter').value);$('inbox-list').replaceChildren();$('inbox-detail').hidden=true;selected=null;
-  $('inbox-state').textContent=filtered.length?`${filtered.length} ${filtered.length===1?'solicitud':'solicitudes'} disponibles.`:'No hay solicitudes en este estado.';
-  for(const record of filtered){const button=text('button',`${record.name} · ${record.level} · ${record.status} · ${record.createdAt}`);button.type='button';button.addEventListener('click',()=>show(record));$('inbox-list').append(button);}
- }catch{$('inbox-state').textContent='Modo de prueba · ningún dato real recibido.';$('inbox-list').replaceChildren();if(!$('inbox-filter').value||$('inbox-filter').value==='nueva'){const button=text('button','SOLICITUD DE PRUEBA · Persona de ejemplo · III Ciclo · nueva');button.type='button';button.className='request-card is-selected';button.addEventListener('click',()=>show(demo));$('inbox-list').append(button);show(demo);}else{$('inbox-detail').hidden=true;selected=null;}}
+const text=(tag,value)=>{const node=document.createElement(tag);node.textContent=value??'';return node;};
+const demoKey='cnm-admisiones-ejemplos-eliminados-v1';
+const examples=[
+ ['III Ciclo','nueva','Quisiera conocer los requisitos de ingreso y coordinar una visita. ¿Qué fechas están disponibles?'],
+ ['Educación Diversificada','en_contacto','Me gustaría consultar las materias y los idiomas disponibles.'],
+ ['Orientación','nueva','¿Podrían orientarme sobre el nivel que corresponde y el proceso de matrícula?'],
+ ['III Ciclo','resuelta','Necesito información sobre los documentos para un traslado.'],
+ ['Educación Diversificada','nueva','¿Cuáles son los horarios y costos de matrícula?'],
+ ['III Ciclo','en_contacto','Quisiera saber si hay cupos disponibles para el próximo curso lectivo.'],
+ ['Orientación','resuelta','Me interesa coordinar una llamada para conocer la propuesta educativa.'],
+ ['Educación Diversificada','nueva','¿Qué actividades complementarias ofrece el colegio?'],
+ ['III Ciclo','nueva','Deseo consultar sobre transporte y alimentación.'],
+ ['Orientación','en_contacto','¿Podemos agendar una visita a las instalaciones?']
+].map(([level,status,message],index)=>({id:`ejemplo-${index+1}`,demo:true,createdAt:`${String(5-Math.floor(index/4)).padStart(2,'0')}/12/2026, ${String(10-index%4).padStart(2,'0')}:30 a. m. (simulada)`,name:`Persona de ejemplo ${String(index+1).padStart(2,'0')}`,phone:`0000-${String(index+1).padStart(4,'0')}`,email:`ejemplo${index+1}@invalid.example`,role:index%3===2?'Estudiante':'Madre, padre o encargado',level,message,status}));
+let deleted=new Set();try{deleted=new Set(JSON.parse(localStorage.getItem(demoKey)||'[]'));}catch{}
+const persist=()=>{try{localStorage.setItem(demoKey,JSON.stringify([...deleted]));}catch{}}
+const size=5;let page=1,selected=null,timer=null,mode='demo';
+const state=()=>({q:$('inbox-search').value.trim(),status:$('inbox-filter').value,level:$('inbox-level').value,sort:$('inbox-sort').value});
+const clean=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function show(record){selected=record;$('detail-title').textContent=record.demo?'Solicitud de prueba':'Solicitud';$('inbox-fields').replaceChildren();for(const [label,value] of [['Recibida',record.createdAt],['Nombre',record.name],['Quién consulta',record.role||'No indicado'],['Teléfono',record.phone],['Correo',record.email||'No indicado'],['Nivel',record.level],['Comentario o consulta',record.message]])$('inbox-fields').append(text('dt',label),text('dd',value));$('inbox-status').value=record.status;$('inbox-status').disabled=Boolean(record.demo);$('inbox-save').disabled=Boolean(record.demo);$('detail-state').textContent=record.demo?'Ejemplo ficticio. No se recibió de una familia ni se puede guardar.':'';$('inbox-detail').hidden=false;}
+function render(records,total){
+ $('inbox-list').replaceChildren();const pages=Math.max(1,Math.ceil(total/size));$('inbox-page').textContent=`${page} de ${pages}`;$('inbox-prev').disabled=page===1;$('inbox-next').disabled=page>=pages;
+ $('inbox-clear').hidden=mode!=='demo';$('inbox-restore').hidden=mode!=='demo';$('inbox-clear').disabled=deleted.size>=examples.length;
+ $('inbox-state').textContent=mode==='demo'?`${total} ejemplos ficticios · ninguno es una solicitud real.`:`${total} ${total===1?'solicitud':'solicitudes'} encontradas.`;
+ if(!records.length){$('inbox-list').append(text('p','No hay solicitudes con estos filtros.'));$('inbox-detail').hidden=true;selected=null;return;}
+ for(const record of records){const button=text('button');button.type='button';button.className='request-card';button.append(text('span',record.demo?'PRUEBA · '+record.status.toUpperCase():record.status.toUpperCase()),text('strong',record.name),text('span',`${record.level} · ${record.createdAt.split(',')[0]}`),text('small',record.message));button.addEventListener('click',()=>{document.querySelectorAll('.request-card').forEach(item=>item.classList.remove('is-selected'));button.classList.add('is-selected');show(record);});$('inbox-list').append(button);}
+ const current=records.find(item=>item.id===selected?.id)||records[0];const index=records.indexOf(current);$('inbox-list').children[index].classList.add('is-selected');show(current);
 }
-$('demo-request').addEventListener('click',()=>show(demo));
-$('inbox-filter').addEventListener('change',load);$('inbox-refresh').addEventListener('click',load);
-$('inbox-save').addEventListener('click',async()=>{if(!selected)return;const status=$('inbox-status').value;if(!['nueva','en_contacto','resuelta'].includes(status))return;$('inbox-save').disabled=true;$('detail-state').textContent='Guardando…';try{const response=await fetch(`../api/admin/admissions/${encodeURIComponent(selected.id)}`,{method:'PATCH',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({status,revision:selected.revision})});if(!response.ok)throw Error();await load();$('inbox-state').textContent='Estado guardado. '+$('inbox-state').textContent;}catch{$('detail-state').textContent='No se pudo guardar el estado. Actualice la bandeja e inténtelo de nuevo.';}finally{$('inbox-save').disabled=false;}});
+function demoResults(){const {q,status,level,sort}=state();const matches=examples.filter(item=>!deleted.has(item.id)&&(!status||item.status===status)&&(!level||item.level===level)&&(!q||clean([item.name,item.phone,item.email,item.level,item.message].join(' ')).includes(clean(q))));if(sort==='oldest')matches.reverse();const total=matches.length;page=Math.min(page,Math.max(1,Math.ceil(total/size)));render(matches.slice((page-1)*size,page*size),total);}
+async function load(){const params=new URLSearchParams({...state(),page:String(page),limit:String(size)});try{const response=await fetch(`../api/admin/admissions?${params}`,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});if(!response.ok)throw Error();const payload=await response.json();if(!Array.isArray(payload.items)||!Number.isInteger(payload.total)||payload.total<0)throw Error();mode='live';const items=payload.items.filter(item=>item&&typeof item.id==='string'&&['nueva','en_contacto','resuelta'].includes(item.status)&&['name','phone','level','message','createdAt'].every(key=>typeof item[key]==='string'));render(items,payload.total);}catch{mode='demo';demoResults();}}
+for(const id of ['inbox-filter','inbox-level','inbox-sort'])$(id).addEventListener('change',()=>{page=1;load();});
+$('inbox-search').addEventListener('input',()=>{clearTimeout(timer);page=1;timer=setTimeout(load,250);});
+$('inbox-prev').addEventListener('click',()=>{if(page>1){page--;load();}});
+$('inbox-next').addEventListener('click',()=>{page++;load();});
+$('inbox-refresh').addEventListener('click',load);
+$('inbox-delete').addEventListener('click',async()=>{if(!selected||!confirm(`¿Eliminar la solicitud de ${selected.name}?`))return;if(selected.demo){deleted.add(selected.id);persist();selected=null;demoResults();return;}try{const response=await fetch(`../api/admin/admissions/${encodeURIComponent(selected.id)}`,{method:'DELETE',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:selected.revision})});if(!response.ok)throw Error();selected=null;await load();}catch{$('detail-state').textContent='No se pudo eliminar. Actualice la bandeja e inténtelo de nuevo.';}});
+$('inbox-clear').addEventListener('click',()=>{if(mode!=='demo'||!confirm('¿Vaciar los 10 ejemplos ficticios de esta bandeja?'))return;deleted=new Set(examples.map(item=>item.id));persist();selected=null;page=1;demoResults();});
+$('inbox-restore').addEventListener('click',()=>{if(mode!=='demo')return;deleted.clear();persist();page=1;demoResults();});
+$('inbox-save').addEventListener('click',async()=>{if(!selected||selected.demo)return;const status=$('inbox-status').value;$('inbox-save').disabled=true;try{const response=await fetch(`../api/admin/admissions/${encodeURIComponent(selected.id)}`,{method:'PATCH',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({status,revision:selected.revision})});if(!response.ok)throw Error();await load();}catch{$('detail-state').textContent='No se pudo guardar. Actualice la bandeja e inténtelo de nuevo.';}finally{$('inbox-save').disabled=false;}});
 load();
