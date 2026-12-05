@@ -20,9 +20,12 @@ h1,h2,h3{font-family:var(--heading)}
 .nav-item{position:relative}
 .nav-parent{display:flex;align-items:center;gap:2px}
 .submenu-toggle{display:grid;place-items:center;flex:none;width:30px;height:44px;padding:0;border:0;background:none;color:var(--primary);font-size:20px}
+.submenu-toggle span{width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform 220ms ease}
+.submenu-toggle[aria-expanded=true] span{transform:translateY(2px) rotate(225deg)}
 .submenu-toggle:hover{background:#eff4fa}
 .submenu-toggle[aria-expanded=true]{background:#e9f0f9}
 .nav-submenu{position:absolute;left:0;top:calc(100% + 8px);min-width:260px;max-width:300px;list-style:none;padding:9px;margin:0;background:#fff;border:1px solid #d8e2ef;border-top:3px solid var(--gold);box-shadow:0 14px 26px #10234e21;border-radius:0 0 5px 5px}
+.nav-submenu.is-animating{box-sizing:border-box;overflow:hidden}
 .site-header nav .nav-submenu a{display:block;padding:11px 14px;white-space:normal;font-size:13px;font-weight:500;line-height:1.5;border-radius:2px}
 .nav-submenu a:hover,.nav-submenu a:focus-visible{background:#edf3fa}
 .menu-toggle{display:none;color:var(--primary);border-color:#adbed5;white-space:nowrap;flex-shrink:0}
@@ -35,6 +38,7 @@ h1,h2,h3{font-family:var(--heading)}
  .header-inner{min-height:85px}
  .site-header nav{display:none;position:absolute;left:0;right:0;top:100%;padding:14px max(24px,calc((100vw - 900px)/2)) 22px;background:#fff;border-top:1px solid var(--line);box-shadow:0 16px 24px #10234e1a;max-height:calc(100dvh - 85px);overflow:auto}
  .site-header nav.open{display:flex;flex-direction:column;align-items:stretch;gap:3px}
+ .site-header nav.is-animating{overflow:hidden}
  .site-header nav a{font-size:14px;padding:12px;display:block;min-height:46px}
  .site-header nav a[aria-current=page]:after{left:12px;right:auto;width:27px;bottom:7px}
  .site-header nav a.nav-admissions{display:inline-flex;margin-top:6px}
@@ -61,4 +65,5 @@ h1,h2,h3{font-family:var(--heading)}
  .menu-toggle{font-size:12px}
  .site-footer .footer-bottom{padding-bottom:85px}
 }
+@media(prefers-reduced-motion:reduce){.submenu-toggle span{transition:none}}
 @media print{.site-header{display:none!important}}

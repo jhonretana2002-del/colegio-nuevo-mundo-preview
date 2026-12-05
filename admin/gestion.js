@@ -144,6 +144,25 @@ function renderPublishedDiff(){
  }
  $('published-diff').hidden=false;
 }
+function animateEditorGroup(details){
+ const heading=details.querySelector('summary');
+ if(details.open)details.dataset.expanded='';
+ let animation=null;
+ heading.addEventListener('click',event=>{
+  event.preventDefault();
+  const open=details.dataset.expanded===undefined;
+  const start=details.getBoundingClientRect().height;
+  animation?.cancel();
+  if(open){details.open=true;details.dataset.expanded='';}
+  else delete details.dataset.expanded;
+  const end=open?details.scrollHeight:heading.getBoundingClientRect().height;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!details.animate){details.open=open;return;}
+  details.classList.add('is-animating');
+  const current=details.animate([{height:start+'px'},{height:end+'px'}],{duration:260,easing:'cubic-bezier(.22, 1, .36, 1)'});
+  animation=current;
+  current.onfinish=()=>{if(animation!==current)return;details.open=open;details.classList.remove('is-animating');animation=null;};
+ });
+}
 function render(focusSection=null){
  fields=editableFields(draft,role);for(const field of fields)labels.set(field.path,field.label);
  const group=GROUPS[active];$('section-title').textContent=group.title;$('section-description').textContent=group.description;$('fields').replaceChildren();
@@ -162,7 +181,7 @@ function render(focusSection=null){
  fields.filter(field=>field.group===group.id).forEach(({path,label,kind,section,sectionTitle})=>{
   if(!sections.has(section)){
    const details=make('details',undefined,'editor-group');details.open=section===focusSection||(focusSection===null&&sections.size===0);
-   details.append(make('summary',sectionTitle));$('fields').append(details);sections.set(section,details);
+   details.append(make('summary',sectionTitle));$('fields').append(details);sections.set(section,details);animateEditorGroup(details);
    if(section.startsWith('publicaciones.')&&role==='admin'){
     const remove=make('button','Quitar esta noticia');remove.type='button';
     remove.addEventListener('click',()=>{undo=structuredClone(draft);draft.publicaciones.splice(Number(section.split('.')[1]),1);$('review').hidden=true;render();update();});

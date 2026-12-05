@@ -1,6 +1,10 @@
 .matricula-chat-launcher[hidden] { display: none; }
 
 .lumi-size-toggle{position:fixed;right:184px;bottom:max(164px,calc(env(safe-area-inset-bottom) + 148px));z-index:36;width:36px;height:36px;display:grid;place-items:center;border:1px solid #afbdd2;border-radius:50%;background:#fff;color:#18376f;font-size:24px;line-height:1;box-shadow:0 3px 10px #10234e24}
+.lumi-size-toggle span{width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(2px) rotate(225deg);transition:transform 220ms ease}
+.lumi-size-toggle[aria-expanded=false] span{transform:translateY(-2px) rotate(45deg)}
+.lumi-mascot{transition:width 260ms cubic-bezier(.22,1,.36,1),height 260ms cubic-bezier(.22,1,.36,1)}
+@media(prefers-reduced-motion:reduce){.lumi-size-toggle span,.lumi-mascot{transition:none}}
 .lumi-size-toggle:hover{background:#edf3fa}
 .matricula-chat-launcher.lumi-compact{flex-direction:row;width:auto;min-height:46px;padding:5px 9px 5px 5px;background:#fff;border:1px solid #c4a251;border-radius:25px;gap:3px}
 .lumi-compact .lumi-mascot{width:32px;height:32px}
