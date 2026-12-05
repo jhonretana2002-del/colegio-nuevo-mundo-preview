@@ -28,6 +28,12 @@ window.colegioContent = {
     "consulta-admisiones": "admisiones/#consulta-admisiones",
     "contacto": "contacto/"
   },
+  "bot": {
+    "bienvenida": "¡Hola! Soy Lumi. Puedo orientarle sobre matrícula, requisitos, costos, cupos y visitas. Elija un tema y conversemos.",
+    "sinRespuesta": "Puedo orientarle sobre matrícula, requisitos, costos, cupos, niveles y visitas. Puede volver a las preguntas frecuentes o elegir «Hablar con un asesor». Las consultas particulares deben confirmarse con admisiones.",
+    "asesor": "Será un gusto acompañarle en su próximo paso. Esta es una vista previa de la atención personalizada: la conexión con asesores aún no está activa. Puede probar cómo se verá su consulta; no se enviará ningún mensaje.",
+    "asesorPrueba": "Consulta de prueba mostrada. No se ha enviado a un asesor ni se ha guardado. Cuando se active este servicio, el equipo podrá continuar la conversación desde su bandeja."
+  },
   "faqs": [
     {
       "label": "¿Cómo iniciar la matrícula?",

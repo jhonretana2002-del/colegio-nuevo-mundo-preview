@@ -1,5 +1,7 @@
 # Gestión de contenidos · siguiente fase
 
+> Documento histórico del primer prototipo. La guía vigente es `GUIA_DESARROLLO_PRODUCCION.md`; sus fases y estado actual sustituyen las instrucciones siguientes.
+
 ## Entrega disponible
 
 La ruta `/admin/` contiene un prototipo funcional de edición de borradores. Se conecta por lectura a `contenido/colegio.json`; organiza Inicio, Conócenos, Contacto, Oferta educativa y Admisiones. Permite ajustar campos, revisar diferencias, deshacer el último cambio y descargar una copia completa del JSON. El borrador conserva los campos que el editor aún no expone.

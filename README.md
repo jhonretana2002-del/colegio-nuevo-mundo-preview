@@ -2,7 +2,7 @@
 
 Visualización del diseño: https://jhonretana2002-del.github.io/colegio-nuevo-mundo-preview/
 
-Este repositorio contiene solo la exportación estática de demostración. El proyecto completo permanece privado. La vista incluye portada, diseño de noticias vacío y recursos gráficos; el panel y la publicación de noticias requieren el servidor de la aplicación y no funcionan en GitHub Pages. No se incluyen bases de datos, cuentas, claves o publicaciones de prueba.
+Este repositorio contiene la exportación estática de demostración y un editor de borradores en `/admin/`. El proyecto completo permanece privado. La vista incluye portada, diseño de noticias vacío y recursos gráficos. La publicación directa desde el panel y la gestión de noticias requieren el servidor de la aplicación. No se incluyen bases de datos, cuentas, claves o publicaciones de prueba.
 
 La información institucional y la restauración del escudo están sujetas a validación. La demostración solicita no indexación y no representa el lanzamiento oficial.
 
@@ -10,7 +10,7 @@ El inicio incluye una portada audiovisual de ancho completo, presentación breve
 
 ## Gestión de contenidos
 
-El acceso `/admin/` incluye un prototipo para preparar, revisar y descargar borradores de contenido. No guarda en el servidor ni publica cambios. Consultar `GUIA_GESTION_CONTENIDOS.md` para los campos disponibles, la validación institucional y la integración privada pendiente.
+El acceso `/admin/` permite editar textos, rutas multimedia, colores y respuestas de Lumi; prepara, guarda localmente y exporta borradores. No guarda en el servidor ni publica cambios. Consultar `GUIA_DESARROLLO_PRODUCCION.md` para las fases completas de edición, publicación privada y lanzamiento.
 
 ## Lumi
 
@@ -24,9 +24,9 @@ Los contenidos compartidos se mantienen en `contenido/colegio.json`. Para regene
 
 ```powershell
 node scripts/generar-sitio.mjs
-node --test scripts/video-portada.test.mjs
-python scripts/verificar-sitio.py
-python scripts/servir-sitio.py --port 4873
+node --test scripts/*.test.mjs
+node scripts/verificar-sitio.mjs
+node scripts/servir-sitio.mjs --port 4873
 ```
 
 Vista local: `http://127.0.0.1:4873/colegio-nuevo-mundo-preview/`.

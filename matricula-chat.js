@@ -11,6 +11,8 @@
  const submit=dialog.querySelector('#matricula-chat-send');
  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
  let advisorMode=false;
+ const bot=window.colegioContent?.bot ?? {};
+ if(bot.bienvenida)dialog.querySelector('.matricula-chat-welcome').textContent=bot.bienvenida;
  const faqs=window.colegioContent?.faqs ?? [
   {label:'¿Cómo iniciar la matrícula?',short:'Proceso de matrícula',keys:['matricula','inscribir','inscripcion','ingreso','proceso'],answer:'El primer paso es conversar con admisiones. Indique el nivel de interés y consulte la disponibilidad. El equipo le orientará sobre los requisitos y los pasos oficiales para continuar.'},
   {label:'¿Qué requisitos se solicitan?',short:'Requisitos de ingreso',keys:['requisito','documento','papel','traslado'],answer:'Los requisitos deben confirmarse con admisiones según el nivel y la situación del estudiante. Solicite la lista oficial antes de preparar documentos. Esta demostración no recibe expedientes ni archivos.'},
@@ -48,7 +50,7 @@
  function showAdvisor(announce=true){
   openConversation(true);
   if(announce)message('Me gustaría hablar con un asesor.','user');
-  message('Será un gusto acompañarle en su próximo paso. Esta es una vista previa de la atención personalizada: la conexión con asesores aún no está activa. Puede probar cómo se verá su consulta; no se enviará ningún mensaje.');
+  message(bot.asesor??'La conexión con asesores aún no está activa. Consulte directamente con el colegio.');
  }
  for(const faq of faqs){
   const button=make('button',null,'matricula-faq-button');button.type='button';
@@ -104,10 +106,10 @@
  form.addEventListener('submit',event=>{
   event.preventDefault();const text=input.value.trim().slice(0,300);if(!text)return;
   input.value='';message(text,'user');
-  if(advisorMode){message('Consulta de prueba mostrada. No se ha enviado a un asesor ni se ha guardado. Cuando se active este servicio, el equipo podrá continuar la conversación desde su bandeja.');return;}
+  if(advisorMode){message(bot.asesorPrueba??'Consulta de prueba mostrada. No se ha enviado a un asesor.');return;}
   const normalized=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   if(/asesor|persona|humano|hablar con alguien/.test(normalized)){showAdvisor(false);return;}
-  const faq=[...faqs.slice(1),faqs[0]].find(item=>item.keys.some(key=>normalized.includes(key)));
-  message(faq?faq.answer:'Puedo orientarle sobre matrícula, requisitos, costos, cupos, niveles y visitas. Puede volver a las preguntas frecuentes o elegir «Hablar con un asesor». Las consultas particulares deben confirmarse con admisiones.','bot',faq);
+  const faq=[...faqs.slice(1),faqs[0]].find(item=>item.keys.some(key=>normalized.includes(key.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase())));
+  message(faq?faq.answer:(bot.sinRespuesta??'Consulte directamente con Admisiones para recibir orientación.'),'bot',faq);
  });
 })();

@@ -1,14 +1,18 @@
 import {validateDraft} from './validacion.mjs';
 const $=id=>document.getElementById(id);
-const demoKey='cnm-panel-muestra-borrador-v1';
+const demoKey='cnm-panel-borrador-v2';
 const groups=[
  ['Inicio','Un mensaje breve para orientar a las familias. El material multimedia definitivo requiere autorización.',[['inicio.antetitulo','Frase superior'],['inicio.titulo.0','Título · primera línea'],['inicio.titulo.1','Título · segunda línea'],['inicio.titulo.2','Título · tercera línea'],['inicio.descripcion','Descripción de portada','text'],['inicio.introduccion.titulo','Título de presentación'],['inicio.introduccion.texto','Presentación breve','text']]],
  ['Conócenos','Las modificaciones de los textos institucionales deben ser revisadas por Dirección.',[['nombre','Nombre del colegio'],['quienesSomos','Quiénes somos','text'],['mision','Misión','text'],['vision','Visión','text']]],
  ['Contacto','Los datos se reutilizan en el pie de página y en Lumi.',[['contacto.direccion','Dirección','text'],['contacto.telefonos.0.texto','Teléfono principal · texto visible'],['contacto.telefonos.0.numero','Teléfono principal · número para llamar'],['contacto.correo','Correo electrónico','email'],['contacto.whatsapp.texto','WhatsApp · texto visible'],['contacto.whatsapp.numero','WhatsApp · código de país y número']]],
  ['Oferta educativa','Una asignatura o idioma por línea. Confirme su alcance con el colegio.',[]],
- ['Admisiones','Deje los montos pendientes vacíos. Registrar un importe requiere indicar el curso lectivo y no acredita su aprobación.',[['admisiones.cursoLectivo','Curso lectivo'],['admisiones.prematricula','Referencia de prematrícula','text'],['admisiones.periodo','Referencia de matrícula','text'],['admisiones.requisitos','Requisitos · uno por línea','list']]]
+ ['Admisiones','Deje los montos pendientes vacíos. Registrar un importe requiere indicar el curso lectivo y no acredita su aprobación.',[['admisiones.cursoLectivo','Curso lectivo'],['admisiones.prematricula','Referencia de prematrícula','text'],['admisiones.periodo','Referencia de matrícula','text'],['admisiones.requisitos','Requisitos · uno por línea','list']]],
+ ['Vida en el colegio','Edite la propuesta, los servicios y las experiencias que se muestran a las familias.',[]],
+ ['Multimedia y apariencia','Use rutas de archivos existentes en el repositorio. La carga de nuevos archivos se conectará al servidor de producción.',[]],
+ ['Lumi','Edite los mensajes, las preguntas frecuentes, las palabras clave y las respuestas del asistente.',[]],
+ ['Más contenido','Campos adicionales que también se usan en la página y deben poder revisarse.',[]]
 ];
-let original,draft,undo,active=0;
+let original,draft,undo,sourceSnapshot,active=0,savedDraft=false,undoSaved=false;
 const labels=new Map();
 const get=(obj,path)=>path.split('.').reduce((value,key)=>value[key],obj);
 function set(path,value){const parts=path.split('.');const key=parts.pop();parts.reduce((node,key)=>node[key],draft)[key]=value;}
@@ -16,24 +20,31 @@ function make(tag,text,cls){const el=document.createElement(tag);if(text!==undef
 const changes=()=>[...labels].filter(([path])=>JSON.stringify(get(original,path))!==JSON.stringify(get(draft,path)));
 function update(){
  $('preview-eyebrow').textContent=draft.inicio.antetitulo;$('preview-title').textContent=draft.inicio.titulo.join('\n');$('preview-description').textContent=draft.inicio.descripcion;
- const n=changes().length;$('state').textContent=n?`${n} ${n===1?"campo modificado":"campos modificados"} · sin guardar`:'Contenido original · sin cambios';$('undo').disabled=!undo;
+ const n=changes().length;$('state').textContent=n?`${n} ${n===1?"campo modificado":"campos modificados"} · ${savedDraft?'borrador local guardado':'sin guardar'} · sin publicar`:'Contenido original · sin cambios';$('undo').disabled=!undo;$('discard').disabled=!n&&!savedDraft;$('quick-save').disabled=!n||savedDraft;
 }
 function render(){
  const [title,description,fields]=groups[active];$('section-title').textContent=title;$('section-description').textContent=description;$('fields').replaceChildren();
  document.querySelectorAll('#categories button').forEach((button,i)=>button.setAttribute('aria-pressed',String(i===active)));
  fields.forEach(([path,label,type='short'])=>{
   const box=make('div',undefined,'field');const lab=make('label',label);const input=make(['text','list'].includes(type)?'textarea':'input');input.id='field-'+path.replaceAll('.','-');lab.htmlFor=input.id;
-  if(input.tagName==='INPUT')input.type=type==='number'?'number':type==='email'?'email':'text';
-  input.value=type==='list'?get(draft,path).join('\n'):get(draft,path)??'';
+  if(input.tagName==='INPUT')input.type=type==='number'?'number':type==='email'?'email':type==='color'?'color':type==='bool'?'checkbox':type==='url'?'url':'text';
+  if(type==='bool')input.checked=Boolean(get(draft,path));
+  else input.value=type==='list'?get(draft,path).join('\n'):get(draft,path)??'';
   if(type==='number'){input.min='0';input.step='any';}
-  input.addEventListener('input',()=>{
-   undo=structuredClone(draft);let value=input.value;
+  input.addEventListener(type==='bool'?'change':'input',()=>{
+   undo=structuredClone(draft);undoSaved=savedDraft;savedDraft=false;let value=type==='bool'?input.checked:input.value;
    if(type==='list')value=value.split('\n').map(s=>s.trim()).filter(Boolean);
    if(type==='number')value=value===''?null:Number(value);
    if(path==='admisiones.cursoLectivo')value=value.trim()||null;
    set(path,value);$('review').hidden=true;update();
   });box.append(lab,input);
-  if(type==='number')box.append(make('small','Colones. Vacío: pendiente. Cero: sin costo.'));
+  if(type==='number'&&path.includes('monto'))box.append(make('small','Colones. Vacío: pendiente. Cero: sin costo.'));
+  if(/^bot\.faqs\.\d+\.answer$/.test(path))box.append(make('small','Variables disponibles: {requisitos}, {costos}, {reserva}, {prematricula}, {periodo}, {cursoLectivo}, {oferta}, {direccion}, {horario}. Se actualizan con el contenido del colegio.'));
+  if(type==='media'){
+   const preview=make(/\.mp4$/i.test(input.value)?'video':'img');preview.className='media-preview';
+   if(preview.tagName==='VIDEO'){preview.controls=true;preview.preload='none';}else preview.alt='Vista previa de '+label;
+   const refresh=()=>{preview.src='../'+input.value;};input.addEventListener('change',refresh);refresh();box.append(preview,make('small','Archivo del repositorio. Para uno nuevo, súbalo antes de publicar el borrador.'));
+  }
   $('fields').append(box);
  });
 }
@@ -42,21 +53,50 @@ $('form').addEventListener('submit',event=>{
  const items=changes();const display=value=>Array.isArray(value)?value.join('\n'):value??'Pendiente';
  for(const [path,label] of items){const box=make('div',undefined,'change');box.append(make('strong',label),make('p','Original: '+display(get(original,path)),'before'),make('p','Borrador: '+display(get(draft,path))));$('changes').append(box);}
  if(!items.length)$('changes').append(make('p','No hay cambios para guardar.'));
- $('download').disabled=errors.length>0||items.length===0;$('review').hidden=false;$('review-title').focus();
+ $('download').disabled=errors.length>0||items.length===0;$('export').disabled=errors.length>0||items.length===0;$('review').hidden=false;$('review-title').focus();
 });
-$('undo').addEventListener('click',()=>{if(!undo)return;draft=undo;undo=null;$('review').hidden=true;render();update();});
-$('download').addEventListener('click',()=>{
- if(validateDraft(draft).length||!changes().length)return;
+$('undo').addEventListener('click',()=>{if(!undo)return;draft=undo;savedDraft=undoSaved;undo=null;$('review').hidden=true;render();update();});
+$('discard').addEventListener('click',()=>{localStorage.removeItem(demoKey);draft=structuredClone(original);savedDraft=false;undo=null;$('review').hidden=true;render();update();});
+function saveDraft(){
+ if(validateDraft(draft).length){$('form').requestSubmit();return;}
+ if(!changes().length)return;
  try{
-  localStorage.setItem(demoKey,JSON.stringify({sourceRevision:original.revision,content:draft}));
-  original=structuredClone(draft);undo=null;$('review').hidden=true;update();
-  $('state').textContent='Guardado en este navegador. La página pública no cambió.';
+  localStorage.setItem(demoKey,JSON.stringify({sourceSnapshot,content:draft}));
+  savedDraft=true;undo=null;$('review').hidden=true;update();
  }catch{$('state').textContent='Este navegador no permitió guardar. Revise el espacio disponible o su configuración.';}
+}
+$('quick-save').addEventListener('click',saveDraft);
+$('download').addEventListener('click',saveDraft);
+$('export').addEventListener('click',()=>{
+ if(validateDraft(draft).length||!changes().length)return;
+ const blob=new Blob([JSON.stringify(draft,null,2)+'\n'],{type:'application/json'});
+ const url=URL.createObjectURL(blob);const link=make('a');link.href=url;link.download='colegio-borrador.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 try{
- const response=await fetch('../contenido/colegio.json',{cache:'no-store'});if(!response.ok)throw Error();const source=await response.json();original=source;draft=structuredClone(source);
- try{const saved=JSON.parse(localStorage.getItem(demoKey));if(saved?.sourceRevision===source.revision&&saved.content?.basePath===source.basePath&&saved.content?.publicUrl===source.publicUrl&&!validateDraft(saved.content).length){original=saved.content;draft=structuredClone(original);}}catch{}
+ const response=await fetch('../contenido/colegio.json',{cache:'no-store'});if(!response.ok)throw Error();const source=await response.json();original=source;sourceSnapshot=JSON.stringify(source);draft=structuredClone(source);
+ try{const saved=JSON.parse(localStorage.getItem(demoKey));if(saved?.sourceSnapshot===sourceSnapshot&&saved.content?.basePath===source.basePath&&saved.content?.publicUrl===source.publicUrl&&saved.content?.visual&&saved.content?.bot&&!validateDraft(saved.content).length){draft=structuredClone(saved.content);savedDraft=true;}}catch{}
  original.oferta.forEach((item,i)=>groups[3][2].push([`oferta.${i}.items`,item.titulo,'list']));original.admisiones.aranceles.forEach((fee,i)=>groups[4][2].push([`admisiones.aranceles.${i}.monto`,fee.rubro+' · monto','number']));
+ groups[5][2].push(['propuesta','Nuestra propuesta','list']);
+ original.beneficios.forEach((item,i)=>groups[5][2].push([`beneficios.${i}.titulo`,`Beneficio ${i+1} · título`],[`beneficios.${i}.descripcion`,`Beneficio ${i+1} · descripción`,'text']));
+ original.servicios.forEach((item,i)=>groups[5][2].push([`servicios.${i}.titulo`,`Servicio ${i+1} · título`],[`servicios.${i}.resumen`,`Servicio ${i+1} · resumen`],[`servicios.${i}.parrafos`,`Servicio ${i+1} · párrafos`,'list']));
+ original.galeria.forEach((item,i)=>groups[5][2].push([`galeria.${i}.titulo`,`Experiencia ${i+1} · título`],[`galeria.${i}.descripcion`,`Experiencia ${i+1} · descripción`,'text']));
+ const media=groups[6][2];
+ [['visual.logo','Escudo'],['visual.favicon','Ícono del navegador'],['visual.matriculaFondo','Fondo de admisiones'],['visual.lumiSprite','Personaje de Lumi'],['inicio.video.archivo','Video de portada'],['inicio.video.poster','Imagen de portada'],['inicio.acompanamiento.imagen','Imagen de acompañamiento']].forEach(([path,label])=>media.push([path,label,'media']));
+ original.inicio.tarjetas.forEach((item,i)=>media.push([`inicio.tarjetas.${i}.imagen`,`Tarjeta ${i+1} · imagen`,'media']));
+ original.galeria.forEach((item,i)=>media.push([`galeria.${i}.imagen`,`Galería ${i+1} · imagen pequeña`,'media'],[`galeria.${i}.imagenGrande`,`Galería ${i+1} · imagen grande`,'media']));
+ Object.entries({principal:'Color principal',oscuro:'Color oscuro',dorado:'Color dorado',fondo:'Color de fondo'}).forEach(([key,label])=>media.push([`visual.colores.${key}`,label,'color']));
+ const botFields=groups[7][2];
+ [['bienvenida','Bienvenida'],['sinRespuesta','Respuesta cuando no encuentra un tema'],['asesor','Mensaje de asesor'],['asesorPrueba','Confirmación de consulta de prueba']].forEach(([key,label])=>botFields.push([`bot.${key}`,label,'text']));
+ original.bot.faqs.forEach((faq,i)=>botFields.push([`bot.faqs.${i}.label`,`Pregunta ${i+1}`],[`bot.faqs.${i}.short`,`Pregunta ${i+1} · título corto`],[`bot.faqs.${i}.keys`,`Pregunta ${i+1} · palabras clave`,'list'],[`bot.faqs.${i}.answer`,`Pregunta ${i+1} · respuesta`,'text'],[`bot.faqs.${i}.link`,`Pregunta ${i+1} · enlace`],[`bot.faqs.${i}.path`,`Pregunta ${i+1} · destino`]));
+ const covered=new Set(groups.flatMap(group=>group[2].map(field=>field[0])));
+ const collect=(value,path='')=>{
+  if(path&&['basePath','publicUrl','revision'].includes(path))return;
+  if(Array.isArray(value)&&value.every(item=>typeof item==='string')){if(!covered.has(path))groups[8][2].push([path,path,'list']);return;}
+  if(value&&typeof value==='object'){Object.entries(value).forEach(([key,item])=>collect(item,path?path+'.'+key:key));return;}
+  if(value===null||path.endsWith('.id')||covered.has(path))return;
+  groups[8][2].push([path,path,typeof value==='boolean'?'bool':typeof value==='number'?'number':'short']);
+ };
+ collect(original);
  groups.forEach(([title,,fields],i)=>{fields.forEach(([path,label])=>labels.set(path,label));const button=make('button',title);button.type='button';button.setAttribute('aria-controls','form');button.addEventListener('click',()=>{active=i;render();});$('categories').append(button);});
  original.pendientes.forEach(text=>$('pending').append(make('li',text)));$('form').hidden=false;render();update();
 }catch{$('state').textContent='No se pudo cargar el contenido. Recargue la página o consulte al administrador.';}
