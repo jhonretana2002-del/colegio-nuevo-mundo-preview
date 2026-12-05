@@ -67,7 +67,6 @@
    document.body.classList.toggle('lumi-is-compact',compact);
    sizeToggle.setAttribute('aria-expanded',String(!compact));
    sizeToggle.setAttribute('aria-label',compact?'Mostrar personaje de Lumi':'Minimizar personaje de Lumi');
-   sizeToggle.querySelector('span').textContent=compact?'+':'−';
   };
   const updateSize=()=>setCompact(preferredSize??(compactViewport.matches||constrained.size>0));
   compactViewport.addEventListener('change',updateSize);

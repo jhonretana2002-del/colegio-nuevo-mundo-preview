@@ -7,32 +7,87 @@
   const menu = document.getElementById('nav');
   const menuButton = document.querySelector('.menu-toggle');
   const navGroups = [...document.querySelectorAll('[data-nav-group]')];
+  const submenuAnimations = new WeakMap();
+  const setSubmenu = (group, open) => {
+    const toggle = group.querySelector('.submenu-toggle');
+    const panel = group.querySelector('.nav-submenu');
+    const previous = submenuAnimations.get(panel);
+    if (toggle.getAttribute('aria-expanded') === String(open) && !previous) return;
+    const startHeight = panel.hidden ? 0 : panel.getBoundingClientRect().height;
+    const startOpacity = panel.hidden ? 0 : Number.parseFloat(getComputedStyle(panel).opacity);
+    previous?.cancel();
+    submenuAnimations.delete(panel);
+    toggle.setAttribute('aria-expanded', String(open));
+    panel.inert = !open;
+    if (open) panel.hidden = false;
+    if (motion.matches || !panel.animate) {
+      panel.hidden = !open;
+      panel.classList.remove('is-animating');
+      return;
+    }
+    panel.classList.add('is-animating');
+    const endHeight = open ? panel.scrollHeight : 0;
+    const animation = panel.animate([
+      {height: startHeight + 'px', opacity: startOpacity},
+      {height: endHeight + 'px', opacity: open ? 1 : 0}
+    ], {duration: 260, easing: 'cubic-bezier(.22, 1, .36, 1)'});
+    submenuAnimations.set(panel, animation);
+    animation.onfinish = () => {
+      if (submenuAnimations.get(panel) !== animation) return;
+      panel.hidden = !open;
+      panel.classList.remove('is-animating');
+      submenuAnimations.delete(panel);
+    };
+  };
   const closeSubmenus = except => navGroups.forEach(group => {
-    if (group === except) return;
-    group.querySelector('.submenu-toggle').setAttribute('aria-expanded', 'false');
-    group.querySelector('.nav-submenu').hidden = true;
+    if (group !== except) setSubmenu(group, false);
   });
   document.querySelector('.site-header')?.classList.add('navigation-ready');
   navGroups.forEach(group => {
     const toggle = group.querySelector('.submenu-toggle');
-    const panel = group.querySelector('.nav-submenu');
     toggle.hidden = false;
     toggle.addEventListener('click', () => {
       const open = toggle.getAttribute('aria-expanded') !== 'true';
       closeSubmenus(group);
-      toggle.setAttribute('aria-expanded', String(open));
-      panel.hidden = !open;
+      setSubmenu(group, open);
     });
   });
+  let menuAnimation = null;
+  const setMenu = open => {
+    if (!menu || !menuButton) return;
+    const startHeight = menu.getBoundingClientRect().height;
+    menuAnimation?.cancel();
+    menuAnimation = null;
+    menuButton.setAttribute('aria-expanded', String(open));
+    menu.inert = !open && matchMedia('(max-width: 1040px)').matches;
+    if (open) menu.classList.add('open');
+    if (motion.matches || !menu.animate || !matchMedia('(max-width: 1040px)').matches) {
+      menu.classList.toggle('open', open);
+      menu.classList.remove('is-animating');
+      menu.inert = false;
+      return;
+    }
+    menu.classList.add('is-animating');
+    const maxHeight = Number.parseFloat(getComputedStyle(menu).maxHeight);
+    const endHeight = open ? Math.min(menu.scrollHeight, maxHeight || Infinity) : 0;
+    const animation = menu.animate([{height:startHeight+'px'}, {height:endHeight+'px'}],
+      {duration:260, easing:'cubic-bezier(.22, 1, .36, 1)'});
+    menuAnimation = animation;
+    animation.onfinish = () => {
+      if (menuAnimation !== animation) return;
+      menu.classList.toggle('open', open);
+      menu.classList.remove('is-animating');
+      menuAnimation = null;
+    };
+  };
   const closeMenu = () => {
     closeSubmenus();
-    menu?.classList.remove('open');
-    menuButton?.setAttribute('aria-expanded', 'false');
+    if (menuButton?.getAttribute('aria-expanded') === 'true') setMenu(false);
   };
   menuButton?.addEventListener('click', () => {
     const open = menuButton.getAttribute('aria-expanded') !== 'true';
-    menuButton.setAttribute('aria-expanded', String(open));
-    menu.classList.toggle('open', open);
+    if (!open) closeSubmenus();
+    setMenu(open);
   });
   menu?.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
   document.addEventListener('keydown', event => {
@@ -52,31 +107,55 @@
   const disclosures = [...document.querySelectorAll('[data-disclosure]')];
   let printState = null;
   const summary = detail => detail.querySelector('summary');
-  const sync = detail => summary(detail).setAttribute('aria-expanded', String(detail.open));
-  const openDetail = (detail, animate = false) => {
-    const group = detail.closest('[data-accordion]');
-    group.querySelectorAll('[data-disclosure]').forEach(other => {
-      if (other !== detail) {
-        other.open = false;
-        sync(other);
-      }
-    });
-    detail.open = true;
-    sync(detail);
-    const panel = detail.querySelector('.disclosure-panel');
-    if (animate && !motion.matches && panel.animate) {
-      panel.getAnimations().forEach(animation => animation.cancel());
-      panel.animate([{height:'0px', opacity:0}, {height:panel.scrollHeight+'px', opacity:1}], {duration:200, easing:'ease-out'});
+  const detailAnimations = new WeakMap();
+  const sync = detail => summary(detail).setAttribute('aria-expanded', String(detail.dataset.expanded !== undefined));
+  const setDetail = (detail, open, animate = true) => {
+    const previous = detailAnimations.get(detail);
+    const startHeight = detail.getBoundingClientRect().height;
+    previous?.cancel();
+    detailAnimations.delete(detail);
+    if (open) {
+      detail.open = true;
+      detail.dataset.expanded = '';
+    } else {
+      delete detail.dataset.expanded;
+      detail.querySelector('.disclosure-panel').inert = true;
     }
+    sync(detail);
+    if (!animate || motion.matches || !detail.animate) {
+      detail.open = open;
+      detail.querySelector('.disclosure-panel').inert = !open;
+      detail.classList.remove('is-animating');
+      return;
+    }
+    if (open) detail.querySelector('.disclosure-panel').inert = false;
+    const endHeight = open ? detail.scrollHeight : summary(detail).getBoundingClientRect().height;
+    detail.classList.add('is-animating');
+    const animation = detail.animate([{height:startHeight+'px'}, {height:endHeight+'px'}],
+      {duration:260, easing:'cubic-bezier(.22, 1, .36, 1)'});
+    detailAnimations.set(detail, animation);
+    animation.onfinish = () => {
+      if (detailAnimations.get(detail) !== animation) return;
+      detail.open = open;
+      detail.classList.remove('is-animating');
+      detailAnimations.delete(detail);
+    };
+  };
+  const openDetail = (detail, animate = false) => {
+    detail.closest('[data-accordion]').querySelectorAll('[data-disclosure]').forEach(other => {
+      if (other !== detail && other.dataset.expanded !== undefined) setDetail(other, false, animate);
+    });
+    setDetail(detail, true, animate);
   };
   disclosures.forEach(detail => {
+    detail.removeAttribute('name');
+    if (detail.open) detail.dataset.expanded = '';
     sync(detail);
     summary(detail).addEventListener('click', event => {
       event.preventDefault();
       const top = summary(detail).getBoundingClientRect().top;
-      if (detail.open) {
-        detail.open = false;
-        sync(detail);
+      if (detail.dataset.expanded !== undefined) {
+        setDetail(detail, false);
         if (location.hash === '#'+detail.id) history.replaceState(null, '', location.pathname+location.search);
       } else {
         openDetail(detail, true);
@@ -88,12 +167,7 @@
       }
     });
     detail.addEventListener('toggle', () => {
-      if (printState) { sync(detail); return; }
-      if (detail.open) {
-        detail.closest('[data-accordion]').querySelectorAll('[data-disclosure]').forEach(other => {
-          if (other !== detail && other.open) { other.open = false; sync(other); }
-        });
-      }
+      if (printState) return;
       sync(detail);
     });
   });
@@ -122,15 +196,21 @@
   }));
 
   window.addEventListener('beforeprint', () => {
-    printState = disclosures.map(detail => ({detail, open:detail.open, name:detail.getAttribute('name')}));
-    printState.forEach(({detail}) => detail.removeAttribute('name'));
-    disclosures.forEach(detail => { detail.open = true; sync(detail); });
+    printState = disclosures.map(detail => ({detail, open:detail.dataset.expanded !== undefined}));
+    disclosures.forEach(detail => {
+      detailAnimations.get(detail)?.cancel();
+      detailAnimations.delete(detail);
+      detail.classList.remove('is-animating');
+      detail.open = true;
+    });
   });
   window.addEventListener('afterprint', () => {
     printState?.forEach(({detail}) => { detail.open = false; });
-    printState?.forEach(({detail, name, open}) => {
-      if (name) detail.setAttribute('name', name);
+    printState?.forEach(({detail, open}) => {
       detail.open = open;
+      if (open) detail.dataset.expanded = '';
+      else delete detail.dataset.expanded;
+      detail.querySelector('.disclosure-panel').inert = !open;
       sync(detail);
     });
     printState = null;
