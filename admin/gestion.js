@@ -1,4 +1,5 @@
 import {validateDraft} from './validacion.mjs';
+import {saveFile,getFile,filePath} from './archivos.mjs';
 const $=id=>document.getElementById(id);
 const demoKey='cnm-panel-borrador-v2';
 const groups=[
@@ -8,12 +9,13 @@ const groups=[
  ['Oferta educativa','Una asignatura o idioma por línea. Confirme su alcance con el colegio.',[]],
  ['Admisiones','Deje los montos pendientes vacíos. Registrar un importe requiere indicar el curso lectivo y no acredita su aprobación.',[['admisiones.cursoLectivo','Curso lectivo'],['admisiones.prematricula','Referencia de prematrícula','text'],['admisiones.periodo','Referencia de matrícula','text'],['admisiones.requisitos','Requisitos · uno por línea','list']]],
  ['Vida en el colegio','Edite la propuesta, los servicios y las experiencias que se muestran a las familias.',[]],
- ['Multimedia y apariencia','Use rutas de archivos existentes en el repositorio. La carga de nuevos archivos se conectará al servidor de producción.',[]],
+ ['Multimedia y apariencia','Seleccione una imagen o un video para preparar su reemplazo. El archivo queda en este navegador hasta que lo exporte y un responsable lo incorpore al sitio.',[]],
  ['Lumi','Edite los mensajes, las preguntas frecuentes, las palabras clave y las respuestas del asistente.',[]],
  ['Más contenido','Campos adicionales que también se usan en la página y deben poder revisarse.',[]]
 ];
 let original,draft,undo,sourceSnapshot,active=0,savedDraft=false,undoSaved=false;
 const labels=new Map();
+const previewUrls=new Set();
 const get=(obj,path)=>path.split('.').reduce((value,key)=>value[key],obj);
 function set(path,value){const parts=path.split('.');const key=parts.pop();parts.reduce((node,key)=>node[key],draft)[key]=value;}
 function make(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
@@ -23,6 +25,7 @@ function update(){
  const n=changes().length;$('state').textContent=n?`${n} ${n===1?"campo modificado":"campos modificados"} · ${savedDraft?'borrador local guardado':'sin guardar'} · sin publicar`:'Contenido original · sin cambios';$('undo').disabled=!undo;$('discard').disabled=!n&&!savedDraft;$('quick-save').disabled=!n||savedDraft;
 }
 function render(){
+ for(const url of previewUrls)URL.revokeObjectURL(url);previewUrls.clear();
  const [title,description,fields]=groups[active];$('section-title').textContent=title;$('section-description').textContent=description;$('fields').replaceChildren();
  document.querySelectorAll('#categories button').forEach((button,i)=>button.setAttribute('aria-pressed',String(i===active)));
  fields.forEach(([path,label,type='short'])=>{
@@ -41,9 +44,28 @@ function render(){
   if(type==='number'&&path.includes('monto'))box.append(make('small','Colones. Vacío: pendiente. Cero: sin costo.'));
   if(/^bot\.faqs\.\d+\.answer$/.test(path))box.append(make('small','Variables disponibles: {requisitos}, {costos}, {reserva}, {prematricula}, {periodo}, {cursoLectivo}, {oferta}, {direccion}, {horario}. Se actualizan con el contenido del colegio.'));
   if(type==='media'){
-   const preview=make(/\.mp4$/i.test(input.value)?'video':'img');preview.className='media-preview';
+   const video=path==='inicio.video.archivo';const dimensions=video?'1920 × 1080':path==='visual.logo'?'240 × 245':path==='visual.favicon'?'32 × 32':path.endsWith('.imagenGrande')?'1280 × 960':path.startsWith('galeria.')?'640 × 480':path==='inicio.video.poster'?'1920 × 1080':'al menos 1280 px de ancho';const formats=video?`MP4 (H.264), ${dimensions}, hasta 100 MB.`:`WebP recomendado; también JPG o PNG, ${dimensions}, hasta 10 MB.`;
+   const preview=make(video?'video':'img');preview.className='media-preview';
    if(preview.tagName==='VIDEO'){preview.controls=true;preview.preload='none';}else preview.alt='Vista previa de '+label;
-   const refresh=()=>{preview.src='../'+input.value;};input.addEventListener('change',refresh);refresh();box.append(preview,make('small','Archivo del repositorio. Para uno nuevo, súbalo antes de publicar el borrador.'));
+   const chooser=make('input');chooser.type='file';chooser.id=input.id+'-upload';chooser.accept=video?'.mp4,video/mp4':'.webp,.jpg,.jpeg,.png,image/webp,image/jpeg,image/png';
+   const chooseLabel=make('label',video?'Subir video de reemplazo':'Subir imagen de reemplazo');chooseLabel.htmlFor=chooser.id;chooseLabel.className='upload-label';
+   const download=make('button','Descargar archivo seleccionado');download.type='button';download.hidden=true;
+   const note=make('small','Formato recomendado: '+formats+' El archivo seleccionado se guarda solo en este navegador; exporte también el JSON y el archivo para incorporarlos al sitio.');
+   const message=make('small','');message.setAttribute('role','status');
+   async function refresh(){
+    const value=input.value;const stored=await getFile(value).catch(()=>null);if(!box.isConnected||input.value!==value)return;
+    if(stored){const url=URL.createObjectURL(stored);previewUrls.add(url);preview.src=url;download.hidden=false;message.textContent='Archivo preparado localmente: '+value;}
+    else{preview.src='../'+value;download.hidden=true;message.textContent=value.startsWith('assets/cargas/')?'Falta el archivo local. Selecciónelo de nuevo antes de exportar.':'Archivo actual del repositorio.';}
+   }
+   input.addEventListener('change',refresh);
+   chooser.addEventListener('change',async()=>{
+    const file=chooser.files?.[0];if(!file)return;const extension=file.name.split('.').pop().toLowerCase();const accepted=video?extension==='mp4'&&file.type==='video/mp4':['webp','jpg','jpeg','png'].includes(extension)&&['image/webp','image/jpeg','image/png'].includes(file.type);
+    if(!accepted||file.size>(video?100:10)*1024*1024){message.textContent='Archivo no admitido. '+formats;chooser.value='';return;}
+    try{const target=await filePath(file);await saveFile(target,file);undo=structuredClone(draft);undoSaved=savedDraft;savedDraft=false;set(path,target);input.value=target;$('review').hidden=true;update();await refresh();}catch{message.textContent='No se pudo guardar el archivo en este navegador. Revise el espacio disponible.';}
+    chooser.value='';
+   });
+   download.addEventListener('click',async()=>{const file=await getFile(input.value);if(!file)return;const url=URL.createObjectURL(file);const link=make('a');link.href=url;link.download=input.value.split('/').pop();link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);});
+   box.append(preview,make('small','Ruta del archivo en el sitio'),chooseLabel,chooser,note,message,download);refresh();
   }
   $('fields').append(box);
  });
@@ -67,8 +89,9 @@ function saveDraft(){
 }
 $('quick-save').addEventListener('click',saveDraft);
 $('download').addEventListener('click',saveDraft);
-$('export').addEventListener('click',()=>{
+$('export').addEventListener('click',async()=>{
  if(validateDraft(draft).length||!changes().length)return;
+ for(const [path] of groups[6][2].filter(field=>field[2]==='media')){const value=get(draft,path);if(value.startsWith('assets/cargas/')&&!await getFile(value).catch(()=>null)){$('errors').textContent='Falta un archivo seleccionado en este navegador. Vuelva a elegirlo antes de exportar.';return;}}
  const blob=new Blob([JSON.stringify(draft,null,2)+'\n'],{type:'application/json'});
  const url=URL.createObjectURL(blob);const link=make('a');link.href=url;link.download='colegio-borrador.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });

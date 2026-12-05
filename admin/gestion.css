@@ -2,3 +2,4 @@
 .field input[type=checkbox]{width:auto;min-width:22px;min-height:22px;accent-color:var(--navy)}
 .field input[type=color]{height:54px;padding:4px;cursor:pointer}
 .media-preview{display:block;max-width:100%;width:min(100%,350px);max-height:210px;object-fit:contain;background:#edf2f7;margin:12px 0;border:1px solid var(--line);border-radius:4px}
+.field .upload-label{display:inline-block;margin:4px 0 8px;padding:9px 15px;background:var(--navy);color:#fff;border-radius:4px;cursor:pointer}.field input[type=file]{display:block;padding:8px;margin-bottom:8px;font-size:11px}.field button{margin-top:10px}

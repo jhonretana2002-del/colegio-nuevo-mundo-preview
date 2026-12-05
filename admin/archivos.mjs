@@ -1,0 +1,7 @@
+const database='cnm-borrador-archivos-v1';
+function open(){return new Promise((resolve,reject)=>{const request=indexedDB.open(database,1);request.onupgradeneeded=()=>request.result.createObjectStore('archivos');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
+async function operation(mode,method,key,value){const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction('archivos',mode);const request=method==='put'?tx.objectStore('archivos').put(value,key):tx.objectStore('archivos')[method](key);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);tx.oncomplete=()=>db.close();tx.onerror=()=>reject(tx.error);});}
+export const saveFile=(path,file)=>operation('readwrite','put',path,file);
+export const getFile=path=>operation('readonly','get',path);
+export const deleteFile=path=>operation('readwrite','delete',path);
+export async function filePath(file){const slug=file.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\.[^.]+$/,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,45)||'archivo';const ext=file.name.split('.').pop().toLowerCase().replace('jpeg','jpg');const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());const hash=[...new Uint8Array(digest)].slice(0,6).map(byte=>byte.toString(16).padStart(2,'0')).join('');return `assets/cargas/${slug}-${hash}.${ext}`;}

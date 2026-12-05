@@ -10,7 +10,7 @@ El inicio incluye una portada audiovisual de ancho completo, presentación breve
 
 ## Gestión de contenidos
 
-El acceso `/admin/` permite editar textos, rutas multimedia, colores y respuestas de Lumi; prepara, guarda localmente y exporta borradores. No guarda en el servidor ni publica cambios. Consultar `GUIA_DESARROLLO_PRODUCCION.md` para las fases completas de edición, publicación privada y lanzamiento.
+El acceso `/admin/` permite editar textos, elegir imágenes y videos de reemplazo, ajustar colores y modificar respuestas de Lumi. Guarda el borrador y los archivos elegidos en este navegador; permite exportar el JSON y descargar cada archivo. No guarda en el servidor ni publica cambios. Consultar `GUIA_DESARROLLO_PRODUCCION.md` para las fases completas de edición, publicación privada y lanzamiento.
 
 ## Lumi
 

@@ -4,7 +4,7 @@ Esta guía usa el repositorio de GitHub como base de desarrollo y conserva la po
 
 ## Estado actual
 
-El sitio público sigue siendo una vista previa estática. `/admin/` permite editar y revisar borradores de texto, rutas multimedia, colores y preguntas de Lumi; puede guardarlos en el navegador y exportar `colegio-borrador.json`. **Guardar o exportar no modifica GitHub ni publica el sitio.** Las rutas multimedia deben señalar archivos que ya existan en el repositorio. El panel público no solicita ni almacena claves de GitHub.
+El sitio público sigue siendo una vista previa estática. `/admin/` permite editar y revisar borradores de texto, multimedia, colores y preguntas de Lumi; puede guardarlos en el navegador y exportar `colegio-borrador.json`. El selector multimedia conserva el archivo elegido en el almacenamiento local del navegador y permite descargarlo con el nombre indicado en el borrador. **Guardar o exportar no modifica GitHub ni publica el sitio.** Para incorporar un reemplazo hoy, exporte el JSON y descargue cada archivo seleccionado; un responsable debe añadirlos al repositorio respetando sus rutas. El panel público no solicita ni almacena claves de GitHub.
 
 Para aplicar hoy un borrador aprobado, un responsable técnico debe incorporarlo a `contenido/colegio.json`, subir los archivos multimedia correspondientes, ejecutar la generación y las verificaciones, y publicar el commit en `main`. La publicación automática desde el panel pertenece a la fase 2.
 
@@ -13,7 +13,7 @@ Para aplicar hoy un borrador aprobado, un responsable técnico debe incorporarlo
 **Implementado en esta entrega:**
 
 - Fuente JSON independiente del alojamiento para identidad, multimedia, colores, contenido institucional, oferta, vida escolar, admisiones y configuración de Lumi.
-- Edición de las rutas del escudo, favicon, video, póster, tarjetas, galería, imagen de admisiones y personaje de Lumi. `visual.css` se regenera desde los colores y recursos de la fuente.
+- Selección y vista previa de reemplazos para escudo, favicon, video, póster, tarjetas, galería, imagen de admisiones y personaje de Lumi. Cada campo indica formatos y tamaño recomendados; el archivo local puede descargarse para acompañar el JSON. `visual.css` se regenera desde los colores y recursos de la fuente.
 - Edición de la bienvenida, respuesta sin coincidencias, mensajes de asesor, preguntas, títulos cortos, palabras clave, respuestas y destinos de Lumi.
 - Revisión de diferencias, validación básica, deshacer, guardado local y exportación JSON. El borrador local permanece identificado como **sin publicar**.
 - Generación y pruebas del sitio con una sola fuente de contenido.
@@ -21,7 +21,7 @@ Para aplicar hoy un borrador aprobado, un responsable técnico debe incorporarlo
 **Para cerrar la fase:**
 
 1. Mover a JSON los titulares, botones, textos de ayuda y mensajes de Lumi que aún están escritos directamente en `scripts/generar-sitio.mjs`, `scripts/plantillas-portada.mjs`, `partials/lumi.html` y `matricula-chat.js`.
-2. Sustituir el campo de ruta multimedia por una biblioteca con carga de imágenes y video, vista previa, texto alternativo, dimensiones, peso, tipo MIME y licencia. Conservar la versión original y generar variantes optimizadas. No permitir archivos remotos arbitrarios ni rutas fuera del almacén.
+2. Conectar el selector multimedia a una biblioteca del servidor con texto alternativo, dimensiones, peso, tipo MIME y licencia. Conservar la versión original y generar variantes optimizadas. No permitir archivos remotos arbitrarios ni rutas fuera del almacén.
 3. Añadir edición estructurada para crear, ordenar y retirar tarjetas, valores, servicios, experiencias, noticias y preguntas frecuentes; mantener los identificadores y enlaces internos válidos.
 4. Añadir vista previa completa de cada página en escritorio y móvil, revisión de cambios y un estado explícito de borrador. Probar recarga, navegación entre categorías y recuperación del borrador.
 5. Definir y validar un esquema versionado de `colegio.json` con migraciones. La validación del servidor debe repetir todas las reglas del navegador y comprobar que cada archivo multimedia existe.
