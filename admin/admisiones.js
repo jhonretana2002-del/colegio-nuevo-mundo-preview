@@ -7,7 +7,7 @@ const examples=[
  ['Educación Diversificada','en_contacto','Me gustaría consultar las materias y los idiomas disponibles.'],
  ['Orientación','nueva','¿Podrían orientarme sobre el nivel que corresponde y el proceso de matrícula?'],
  ['III Ciclo','resuelta','Necesito información sobre los documentos para un traslado.'],
- ['Educación Diversificada','nueva','¿Cuáles son los horarios y costos de matrícula?'],
+ ['Educación Diversificada','nueva','¿Cuáles son los horarios y pasos para iniciar la matrícula?'],
  ['III Ciclo','en_contacto','Quisiera saber si hay cupos disponibles para el próximo curso lectivo.'],
  ['Orientación','resuelta','Me interesa coordinar una llamada para conocer la propuesta educativa.'],
  ['Educación Diversificada','nueva','¿Qué actividades complementarias ofrece el colegio?'],

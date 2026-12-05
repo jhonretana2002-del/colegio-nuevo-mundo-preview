@@ -156,7 +156,7 @@
       "titulo": "Transporte estudiantil",
       "resumen": "Consulte condiciones y disponibilidad.",
       "parrafos": [
-        "Consulte con el colegio las condiciones, rutas, tarifas y disponibilidad del servicio de transporte estudiantil."
+        "Consulte con el colegio las condiciones, rutas y disponibilidad del servicio de transporte estudiantil."
       ],
       "consulta": "Hola, quisiera información sobre el transporte estudiantil del Colegio Nuevo Mundo."
     }
@@ -193,11 +193,6 @@
     "calendarioConfirmado": false,
     "prematricula": "La prematrícula inicia en el mes de abril.",
     "periodo": "El período de matrícula inicia durante los primeros días de diciembre y se mantiene durante todo enero.",
-    "reserva": {
-      "monto": 50000,
-      "confirmada": false,
-      "condiciones": "Se aplica al pago inicial de matrícula."
-    },
     "horarioPrematricula": [
       {
         "dias": "Lunes a jueves",
@@ -212,54 +207,14 @@
       "Copia del título de I y II Ciclo de la Educación General Básica.",
       "Copia de la cédula de identidad del padre de familia o encargado.",
       "Documentación de identificación del estudiante.",
-      "Comprobante de pago del seguro estudiantil.",
-      "Certificación de conducta emitida por el centro educativo de procedencia.",
-      "Carta que certifique que el estudiante se encuentra al día con las mensualidades del centro educativo de procedencia, en caso de provenir de una institución privada."
-    ],
-    "aranceles": [
-      {
-        "id": "matricula",
-        "rubro": "Matrícula",
-        "monto": null,
-        "condicion": "Consultar condiciones"
-      },
-      {
-        "id": "mensualidad",
-        "rubro": "Mensualidad",
-        "monto": null,
-        "condicion": "Pago mensual"
-      },
-      {
-        "id": "materiales",
-        "rubro": "Materiales",
-        "monto": null,
-        "condicion": "Cuota anual"
-      },
-      {
-        "id": "libros",
-        "rubro": "Paquete de libros",
-        "monto": null,
-        "condicion": "Consultar condiciones"
-      },
-      {
-        "id": "uniformes",
-        "rubro": "Uniformes",
-        "monto": null,
-        "condicion": "Consultar condiciones"
-      },
-      {
-        "id": "jacket",
-        "rubro": "Jacket colegial",
-        "monto": null,
-        "condicion": "Consultar condiciones"
-      }
+      "Certificación de conducta emitida por el centro educativo de procedencia."
     ]
   },
   "pendientes": [
     "Aprobar textos de presentación y explicaciones de valores.",
     "Suministrar una historia institucional verificable, si se desea publicarla.",
     "Confirmar Física Matemática, la lista de Diversificada y el alcance de complementarias e idiomas por nivel.",
-    "Confirmar curso lectivo, años calendario, reserva y aranceles antes de anunciar matrícula abierta.",
+    "Confirmar curso lectivo y años calendario antes de anunciar matrícula abierta.",
     "Confirmar horario administrativo, condiciones de servicios, marcador del mapa y fotografías.",
     "Integrar un panel de gestión con el servidor privado antes de ofrecer edición y publicación al propietario."
   ],
@@ -356,8 +311,8 @@
     }
   },
   "bot": {
-    "bienvenida": "¡Hola! Soy Lumi. Puedo orientarle sobre matrícula, requisitos, costos, cupos y visitas. Elija un tema y conversemos.",
-    "sinRespuesta": "Puedo orientarle sobre matrícula, requisitos, costos, cupos, niveles y visitas. Puede volver a las preguntas frecuentes o elegir «Hablar con un asesor». Las consultas particulares deben confirmarse con admisiones.",
+    "bienvenida": "¡Hola! Soy Lumi. Puedo orientarle sobre matrícula, requisitos, cupos y visitas. Elija un tema y conversemos.",
+    "sinRespuesta": "Puedo orientarle sobre matrícula, requisitos, cupos, niveles y visitas. Puede volver a las preguntas frecuentes o elegir «Hablar con un asesor». Las consultas particulares deben confirmarse con admisiones.",
     "asesor": "Será un gusto acompañarle en su próximo paso. Esta es una vista previa de la atención personalizada: la conexión con asesores aún no está activa. Puede probar cómo se verá su consulta; no se enviará ningún mensaje.",
     "asesorPrueba": "Consulta de prueba mostrada. No se ha enviado a un asesor ni se ha guardado. Cuando se active este servicio, el equipo podrá continuar la conversación desde su bandeja.",
     "faqs": [
@@ -389,24 +344,6 @@
         "link": "Ver los requisitos de matrícula"
       },
       {
-        "label": "¿Cuáles son los costos?",
-        "short": "Costos y condiciones",
-        "keys": [
-          "costo",
-          "precio",
-          "tarifa",
-          "pago",
-          "mensualidad",
-          "cuota",
-          "beca",
-          "reserva",
-          "arancel"
-        ],
-        "answer": "{costos} La reserva indicada es de {reserva} y se aplica al pago inicial de matrícula. Confirme su vigencia y las condiciones antes de pagar.",
-        "path": "admisiones/#aranceles",
-        "link": "Ver aranceles y condiciones"
-      },
-      {
         "label": "¿Hay cupos disponibles?",
         "short": "Fechas y disponibilidad",
         "keys": [
@@ -417,7 +354,7 @@
           "cuando",
           "abierta"
         ],
-        "answer": "{prematricula} {periodo} {cursoLectivo} La disponibilidad se confirma con el equipo; esta vista previa no reserva espacios.",
+        "answer": "{prematricula} {periodo} {cursoLectivo} La disponibilidad se confirma con el equipo; esta vista previa no garantiza cupos.",
         "path": "admisiones/#periodo-matricula",
         "link": "Consultar fechas de matrícula"
       },

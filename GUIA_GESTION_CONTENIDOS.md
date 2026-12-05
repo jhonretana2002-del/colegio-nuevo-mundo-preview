@@ -15,11 +15,11 @@ Los cambios solo permanecen en memoria de la pestaña. La descarga permite conse
 | Inicio y Conócenos | Presentación, valores, misión y visión; historia documentada si se incorpora. | Dirección |
 | Oferta educativa | Asignaturas de Diversificada, Física Matemática e idiomas/complementarias por nivel. | Coordinación académica |
 | Vida en el colegio | Horarios, condiciones de alimentación y transporte; fotografías autorizadas. | Administración |
-| Admisiones | Curso lectivo, fechas con años, reserva, aranceles y disponibilidad. | Admisiones |
+| Admisiones | Curso lectivo, fechas con años, requisitos y disponibilidad. | Admisiones |
 | Contacto | Teléfonos, correo, horario administrativo y ubicación exacta. | Administración |
 | Multimedia | Video y fotografías institucionales y autorización de uso. | Dirección |
 
-El editor muestra la lista pendiente y no la convierte automáticamente en información aprobada. Un monto vacío representa pendiente; cero representa sin costo. Los aranceles requieren curso lectivo y los valores negativos se rechazan.
+El editor muestra la lista pendiente y no la convierte automáticamente en información aprobada. Las fechas confirmadas requieren un curso lectivo indicado.
 
 ## Secuencia para el propietario
 
@@ -41,4 +41,4 @@ Noticias, servicios, horarios y biblioteca multimedia se incorporarán al editor
 
 ## Verificación
 
-Ejecutar `node --test scripts/gestion.test.mjs`. Las comprobaciones cubren montos pendientes, curso lectivo, cero, negativos y datos de contacto/listas inválidos. La revisión de navegador comprueba edición, diferencias, descarga, deshacer, navegación por categorías y adaptación móvil.
+Ejecutar `node --test scripts/gestion.test.mjs`. Las comprobaciones cubren curso lectivo, calendario y datos de contacto/listas inválidos. La revisión de navegador comprueba edición, diferencias, descarga, deshacer, navegación por categorías y adaptación móvil.

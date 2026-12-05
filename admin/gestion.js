@@ -8,7 +8,7 @@ const groups=[
  ['Conócenos','Las modificaciones de los textos institucionales deben ser revisadas por Dirección.',[['nombre','Nombre del colegio'],['quienesSomos','Quiénes somos','text'],['mision','Misión','text'],['vision','Visión','text']]],
  ['Contacto','Los datos se reutilizan en el pie de página y en Lumi.',[['contacto.direccion','Dirección','text'],['contacto.telefonos.0.texto','Teléfono principal · texto visible'],['contacto.telefonos.0.numero','Teléfono principal · número para llamar'],['contacto.correo','Correo electrónico','email'],['contacto.whatsapp.texto','WhatsApp · texto visible'],['contacto.whatsapp.numero','WhatsApp · código de país y número']]],
  ['Oferta educativa','Una asignatura o idioma por línea. Confirme su alcance con el colegio.',[]],
- ['Admisiones','Deje los montos pendientes vacíos. Registrar un importe requiere indicar el curso lectivo y no acredita su aprobación.',[['admisiones.cursoLectivo','Curso lectivo'],['admisiones.prematricula','Referencia de prematrícula','text'],['admisiones.periodo','Referencia de matrícula','text'],['admisiones.requisitos','Requisitos · uno por línea','list']]],
+ ['Admisiones','Revise las fechas, el curso lectivo y la documentación con el colegio antes de publicarlos.',[['admisiones.cursoLectivo','Curso lectivo'],['admisiones.prematricula','Referencia de prematrícula','text'],['admisiones.periodo','Referencia de matrícula','text'],['admisiones.requisitos','Requisitos · uno por línea','list']]],
  ['Vida en el colegio','Edite la propuesta, los servicios y las experiencias que se muestran a las familias.',[]],
  ['Multimedia y apariencia','Seleccione una imagen o un video para preparar su reemplazo. El archivo queda en este navegador hasta que lo exporte y un responsable lo incorpore al sitio.',[]],
  ['Lumi','Edite los mensajes, las preguntas frecuentes, las palabras clave y las respuestas del asistente.',[]],
@@ -43,8 +43,7 @@ function render(){
    if(path==='admisiones.cursoLectivo')value=value.trim()||null;
    set(path,value);$('review').hidden=true;update();
   });box.append(lab,input);
-  if(type==='number'&&path.includes('monto'))box.append(make('small','Colones. Vacío: pendiente. Cero: sin costo.'));
-  if(/^bot\.faqs\.\d+\.answer$/.test(path))box.append(make('small','Variables disponibles: {requisitos}, {costos}, {reserva}, {prematricula}, {periodo}, {cursoLectivo}, {oferta}, {direccion}, {horario}. Se actualizan con el contenido del colegio.'));
+  if(/^bot\.faqs\.\d+\.answer$/.test(path))box.append(make('small','Variables disponibles: {requisitos}, {prematricula}, {periodo}, {cursoLectivo}, {oferta}, {direccion}, {horario}. Se actualizan con el contenido del colegio.'));
   if(type==='media'){
    const video=path==='inicio.video.archivo';const dimensions=video?'1920 × 1080':path==='visual.logo'?'240 × 245':path==='visual.favicon'?'32 × 32':path.endsWith('.imagenGrande')?'1280 × 960':path.startsWith('galeria.')?'640 × 480':path==='inicio.video.poster'?'1920 × 1080':'al menos 1280 px de ancho';const formats=video?`MP4 (H.264), ${dimensions}, hasta 100 MB.`:`WebP recomendado; también JPG o PNG, ${dimensions}, hasta 10 MB.`;
    const preview=make(video?'video':'img');preview.className='media-preview';
@@ -105,7 +104,7 @@ try{
   const previous=JSON.parse(localStorage.getItem(rescueKey));
   if(previous){const banner=$('stale-draft');banner.replaceChildren(make('p','Se conservó una copia de un borrador anterior que no se pudo cargar. Puede descargarla antes de descartarla.'));const download=make('button','Descargar borrador anterior');download.type='button';download.addEventListener('click',()=>downloadJson(previous,'colegio-borrador-anterior.json'));const remove=make('button','Descartar copia anterior');remove.type='button';remove.addEventListener('click',()=>{localStorage.removeItem(rescueKey);banner.hidden=true;});banner.append(download,remove);banner.hidden=false;}
  }catch{}
- original.oferta.forEach((item,i)=>groups[3][2].push([`oferta.${i}.items`,item.titulo,'list']));original.admisiones.aranceles.forEach((fee,i)=>groups[4][2].push([`admisiones.aranceles.${i}.monto`,fee.rubro+' · monto','number']));
+ original.oferta.forEach((item,i)=>groups[3][2].push([`oferta.${i}.items`,item.titulo,'list']));
  groups[5][2].push(['propuesta','Nuestra propuesta','list']);
  original.beneficios.forEach((item,i)=>groups[5][2].push([`beneficios.${i}.titulo`,`Beneficio ${i+1} · título`],[`beneficios.${i}.descripcion`,`Beneficio ${i+1} · descripción`,'text']));
  original.servicios.forEach((item,i)=>groups[5][2].push([`servicios.${i}.titulo`,`Servicio ${i+1} · título`],[`servicios.${i}.resumen`,`Servicio ${i+1} · resumen`],[`servicios.${i}.parrafos`,`Servicio ${i+1} · párrafos`,'list']));

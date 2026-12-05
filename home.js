@@ -134,11 +134,6 @@ institutionalMenus.forEach(menu=>{
  menu.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>{menu.open=false;}));
 });
 document.addEventListener('click',event=>{institutionalMenus.forEach(menu=>{if(!menu.contains(event.target))menu.open=false;});});
-// Actualizar aquí el curso lectivo y los montos en colones. null mantiene la consulta con Admisiones.
-const institutionFees={course:null,matricula:null,mensualidad:null,materiales:null,libros:null,uniformes:null,jacket:null};
-const feeFormat=new Intl.NumberFormat('es-CR',{style:'currency',currency:'CRC',maximumFractionDigits:0});
-if(institutionFees.course&&document.getElementById('fees-course'))document.getElementById('fees-course').textContent='Aranceles del curso lectivo '+institutionFees.course+'.';
-document.querySelectorAll('[data-fee]').forEach(cell=>{const amount=institutionFees[cell.dataset.fee];if(typeof amount==='number'&&Number.isFinite(amount)&&amount>=0)cell.textContent=feeFormat.format(amount);});
 const admissionContact=document.getElementById('admission-contact-form');
 if(admissionContact){
  const review=document.getElementById('admission-contact-review');

@@ -24,13 +24,12 @@ window.colegioContent = {
     "requisitos": "admisiones/#requisitos",
     "prematricula": "admisiones/#prematricula",
     "periodo-matricula": "admisiones/#periodo-matricula",
-    "aranceles": "admisiones/#aranceles",
     "consulta-admisiones": "admisiones/#consulta-admisiones",
     "contacto": "contacto/"
   },
   "bot": {
-    "bienvenida": "¡Hola! Soy Lumi. Puedo orientarle sobre matrícula, requisitos, costos, cupos y visitas. Elija un tema y conversemos.",
-    "sinRespuesta": "Puedo orientarle sobre matrícula, requisitos, costos, cupos, niveles y visitas. Puede volver a las preguntas frecuentes o elegir «Hablar con un asesor». Las consultas particulares deben confirmarse con admisiones.",
+    "bienvenida": "¡Hola! Soy Lumi. Puedo orientarle sobre matrícula, requisitos, cupos y visitas. Elija un tema y conversemos.",
+    "sinRespuesta": "Puedo orientarle sobre matrícula, requisitos, cupos, niveles y visitas. Puede volver a las preguntas frecuentes o elegir «Hablar con un asesor». Las consultas particulares deben confirmarse con admisiones.",
     "asesor": "Será un gusto acompañarle en su próximo paso. Esta es una vista previa de la atención personalizada: la conexión con asesores aún no está activa. Puede probar cómo se verá su consulta; no se enviará ningún mensaje.",
     "asesorPrueba": "Consulta de prueba mostrada. No se ha enviado a un asesor ni se ha guardado. Cuando se active este servicio, el equipo podrá continuar la conversación desde su bandeja."
   },
@@ -59,29 +58,10 @@ window.colegioContent = {
         "papel",
         "traslado"
       ],
-      "answer": "La lista de referencia incluye: Copia del título de I y II Ciclo de la Educación General Básica. Copia de la cédula de identidad del padre de familia o encargado. Documentación de identificación del estudiante. Comprobante de pago del seguro estudiantil. Certificación de conducta emitida por el centro educativo de procedencia. Carta que certifique que el estudiante se encuentra al día con las mensualidades del centro educativo de procedencia, en caso de provenir de una institución privada. Confirme con Admisiones los requisitos vigentes para su caso.",
+      "answer": "La lista de referencia incluye: Copia del título de I y II Ciclo de la Educación General Básica. Copia de la cédula de identidad del padre de familia o encargado. Documentación de identificación del estudiante. Certificación de conducta emitida por el centro educativo de procedencia. Confirme con Admisiones los requisitos vigentes para su caso.",
       "path": "admisiones/#requisitos",
       "link": "Ver los requisitos de matrícula",
       "url": "/colegio-nuevo-mundo-preview/admisiones/#requisitos"
-    },
-    {
-      "label": "¿Cuáles son los costos?",
-      "short": "Costos y condiciones",
-      "keys": [
-        "costo",
-        "precio",
-        "tarifa",
-        "pago",
-        "mensualidad",
-        "cuota",
-        "beca",
-        "reserva",
-        "arancel"
-      ],
-      "answer": "Matrícula: consultar con Admisiones; Mensualidad: consultar con Admisiones; Materiales: consultar con Admisiones; Paquete de libros: consultar con Admisiones; Uniformes: consultar con Admisiones; Jacket colegial: consultar con Admisiones. La reserva indicada es de ₡50 000 y se aplica al pago inicial de matrícula. Confirme su vigencia y las condiciones antes de pagar.",
-      "path": "admisiones/#aranceles",
-      "link": "Ver aranceles y condiciones",
-      "url": "/colegio-nuevo-mundo-preview/admisiones/#aranceles"
     },
     {
       "label": "¿Hay cupos disponibles?",
@@ -94,7 +74,7 @@ window.colegioContent = {
         "cuando",
         "abierta"
       ],
-      "answer": "La prematrícula inicia en el mes de abril. El período de matrícula inicia durante los primeros días de diciembre y se mantiene durante todo enero. Confirme el curso lectivo y los años calendario con Admisiones. La disponibilidad se confirma con el equipo; esta vista previa no reserva espacios.",
+      "answer": "La prematrícula inicia en el mes de abril. El período de matrícula inicia durante los primeros días de diciembre y se mantiene durante todo enero. Confirme el curso lectivo y los años calendario con Admisiones. La disponibilidad se confirma con el equipo; esta vista previa no garantiza cupos.",
       "path": "admisiones/#periodo-matricula",
       "link": "Consultar fechas de matrícula",
       "url": "/colegio-nuevo-mundo-preview/admisiones/#periodo-matricula"

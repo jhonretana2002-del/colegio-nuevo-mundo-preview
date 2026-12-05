@@ -66,7 +66,7 @@ GitHub Pages no ejecuta un servidor ni acepta escrituras desde `/admin/`. El bot
 
 Antes de abrir el dominio definitivo:
 
-1. **Contenido:** Dirección aprueba misión, visión, valores, historia, textos de portada, fotografías, video y derechos de uso; Coordinación confirma asignaturas e idiomas; Admisiones confirma fechas, reservas, requisitos, aranceles y curso lectivo. Retirar notas de “vista previa” únicamente después de estas aprobaciones.
+1. **Contenido:** Dirección aprueba misión, visión, valores, historia, textos de portada, fotografías, video y derechos de uso; Coordinación confirma asignaturas e idiomas; Admisiones confirma fechas, requisitos y curso lectivo. Retirar notas de “vista previa” únicamente después de estas aprobaciones.
 2. **Lumi:** revisar cada pregunta, palabra clave, respuesta y enlace con las áreas responsables. Probar preguntas previstas, ambigüedades, ausencia de coincidencia y cambios de contenido que puedan volver obsoleta una respuesta. La opción de asesor debe conectarse a un canal real o identificarse claramente como no disponible.
 3. **Seguridad y privacidad:** probar permisos por rol, CSRF, carga de archivos, límites, XSS, CSP, copias de seguridad y restauración. Definir retención de borradores y registros; no recibir expedientes estudiantiles en la vista previa.
 4. **Calidad:** ejecutar pruebas unitarias, verificación de enlaces y recursos, revisión de teclado, lector de pantalla, móvil, movimiento reducido, contraste, video y rendimiento. Probar publicación y rollback en un entorno de ensayo con el mismo tipo de servidor que producción.

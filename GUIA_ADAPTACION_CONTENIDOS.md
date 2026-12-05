@@ -10,7 +10,7 @@ Implementación local de la guía y las vistas aprobadas para continuar el traba
 | Conócenos | Presentación, misión y visión íntegras, valores y consulta sobre trayectoria. |
 | Oferta educativa | III Ciclo, Diversificada, complementarias e idiomas en un acordeón. |
 | Vida en el colegio | Propuesta, horario institucional visible, tecnología, alimentación, transporte y fotografías. |
-| Admisiones | Proceso y referencias de fechas y reserva visibles; requisitos, prematrícula, período y aranceles desplegables; consulta con revisión previa. |
+| Admisiones | Proceso y referencias de fechas visibles; requisitos, prematrícula y período desplegables; consulta con revisión previa. |
 | Contacto | Teléfonos, WhatsApp, correo, dirección, enlace al mapa, redes y horario institucional. |
 | Noticias | Acceso secundario y estado vacío hasta disponer de publicaciones reales. |
 
@@ -26,7 +26,7 @@ python scripts/servir-sitio.py --port 4873
 
 Abrir `http://127.0.0.1:4873/colegio-nuevo-mundo-preview/`.
 
-El generador escribe las páginas, la página 404 y `institucional-datos.js`. Los datos de contacto, asignaturas, horarios, requisitos y aranceles se reutilizan también en el pie de página y Lumi. Las páginas exportadas se sirven directamente en GitHub Pages sin Node ni Python en el servidor. No editar a mano las páginas generadas, porque se sobrescriben al regenerar.
+El generador escribe las páginas, la página 404 y `institucional-datos.js`. Los datos de contacto, asignaturas, horarios y requisitos se reutilizan también en el pie de página y Lumi. Las páginas exportadas se sirven directamente en GitHub Pages sin Node ni Python en el servidor. No editar a mano las páginas generadas, porque se sobrescriben al regenerar.
 
 Los textos de página y las plantillas están en `scripts/generar-sitio.mjs`. El aspecto está en `institucional.css`; la interacción, en `institucional.js`. La identidad y la animación de Lumi se mantienen en `partials/lumi.html` y `matricula-chat.css`.
 
@@ -60,10 +60,10 @@ El formulario muestra el mensaje preparado y un enlace para abrir WhatsApp. La f
 - Presentación y explicaciones de valores.
 - Historia, si se desea incorporarla.
 - Denominación Física Matemática, lista de Diversificada y distribución de idiomas y complementarias por nivel.
-- Curso lectivo y fechas con ambos años calendario, condiciones de reserva y valores de aranceles.
+- Curso lectivo y fechas con ambos años calendario.
 - Horario administrativo, condiciones de alimentación y transporte, ubicación del mapa y fotografías.
 
-Mientras faltan estas confirmaciones, las fechas y la reserva aportadas se presentan como referencias para consulta; los aranceles pendientes indican «Consultar con Admisiones». `null` significa pendiente, nunca cero. `matriculaAbierta` permanece en `false`. El generador rechaza montos sin curso lectivo y un anuncio de matrícula abierta sin calendario confirmado. Para confirmar un calendario deben incluirse los años en los textos y el curso en `cursoLectivo`.
+Mientras faltan estas confirmaciones, las fechas aportadas se presentan como referencias para consulta. `matriculaAbierta` permanece en `false`. El generador rechaza un anuncio de matrícula abierta sin calendario confirmado. Para confirmar un calendario deben incluirse los años en los textos y el curso en `cursoLectivo`.
 
 `horarioAdministrativo` es independiente de `horarioInstitucional`; no se deduce uno del otro. `contacto.mapaEmbed` permanece en `null` hasta confirmar el marcador. El enlace de búsqueda en Google Maps sigue disponible.
 
@@ -71,4 +71,4 @@ Mientras faltan estas confirmaciones, las fechas y la reserva aportadas se prese
 
 La comprobación estática revisa los recursos y enlaces de las ocho páginas generadas, anclas, referencias ARIA, un único h1, contenido oficial, valores de apertura inicial y destinos usados por Lumi. La revisión de navegador debe comprobar apertura única, hover, teclado, móvil, enlaces antiguos y que la consulta no se envíe al preparar la vista previa.
 
-Comprobado durante esta implementación: apertura y cierre por clic, Enter y Espacio; enlaces antiguos a complementarias; enlace de Lumi al panel correspondiente; navegación móvil y cierre del menú; seis categorías sin desbordamiento a 390 px y revisión de aranceles y contacto a 320 px; vista previa del formulario y su invalidación al editar. Las consultas de prueba permanecieron en la página: no se realizó envío a WhatsApp. La regeneración produjo los mismos nueve archivos de salida sin diferencias. No se sustituye con estas comprobaciones la validación institucional ni la revisión del panel privado.
+Comprobado durante esta implementación: apertura y cierre por clic, Enter y Espacio; enlaces antiguos a complementarias; enlace de Lumi al panel correspondiente; navegación móvil y cierre del menú; seis categorías sin desbordamiento a 390 px y revisión de contacto a 320 px; vista previa del formulario y su invalidación al editar. Las consultas de prueba permanecieron en la página: no se realizó envío a WhatsApp. La regeneración produjo los mismos nueve archivos de salida sin diferencias. No se sustituye con estas comprobaciones la validación institucional ni la revisión del panel privado.

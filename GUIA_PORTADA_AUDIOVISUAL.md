@@ -13,7 +13,7 @@ Implementación local del 15 de noviembre de 2026, basada en la guía de siete f
 7. Consulta de admisiones con revisión antes del envío manual por WhatsApp.
 8. Créditos del recurso audiovisual y pie institucional.
 
-Los testimonios se incorporarán cuando existan textos y autorizaciones aprobados. Misión, visión, listas de materias, requisitos, fechas y aranceles conservan sus categorías propias.
+Los testimonios se incorporarán cuando existan textos y autorizaciones aprobados. Misión, visión, listas de materias, requisitos y fechas conservan sus categorías propias.
 
 ## Edición y regeneración
 

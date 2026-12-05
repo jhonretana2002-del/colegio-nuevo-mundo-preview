@@ -67,7 +67,7 @@ for item in DATA['oferta']:
     assert f'id="{item["id"]}"' in offer
     assert all(subject in offer for subject in item['items'])
 home = (ROOT/'index.html').read_text(encoding='utf-8')
-assert 'id="requisitos"' not in home and 'id="aranceles"' not in home
+assert 'id="requisitos"' not in home
 video, = pages['index.html'].videos
 assert 'src' not in video and video['preload'] == 'none', 'Video sin descarga inicial obligatoria.'
 assert all(name in video for name in ['muted', 'loop', 'playsinline', 'data-src'])

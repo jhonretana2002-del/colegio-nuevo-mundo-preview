@@ -10,6 +10,7 @@ const html=new Map(await Promise.all(pages.map(async name=>[name,await readFile(
 const identifiers=new Map([...html].map(([name,source])=>[name,new Set([...source.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]))]));
 for(const [name,source] of html){
  assert.match(source,/<h1\b/,`${name}: falta h1`);
+ assert.doesNotMatch(source,/precios?|costos?|aranceles?|mensualidades|tarifas|colones|₡/i,`${name}: referencia económica visible`);
  for(const [,attribute,value] of source.matchAll(/\b(href|src|data-src)="([^"]+)"/g)){
   if(value.startsWith('#')){assert.ok(identifiers.get(name).has(value.slice(1)),`${name}: ancla ${value}`);continue;}
   if(!value.startsWith(data.basePath))continue;
@@ -22,6 +23,7 @@ for(const [name,source] of html){
 }
 for(const resource of [data.visual.logo,data.visual.favicon,data.visual.matriculaFondo,data.visual.lumiSprite,data.inicio.video.archivo,data.inicio.video.poster,...data.galeria.flatMap(x=>[x.imagen,x.imagenGrande])])await access(path.join(root,resource));
 const runtime=JSON.parse((await readFile(path.join(root,'institucional-datos.js'),'utf8')).split('window.colegioContent = ')[1].trim().replace(/;$/,''));
+assert.doesNotMatch(JSON.stringify(runtime),/precios?|costos?|aranceles?|mensualidades|tarifas|colones|₡/i,'Lumi: referencia económica');
 assert.equal(runtime.faqs.length,data.bot.faqs.length);
 for(const [index,faq] of runtime.faqs.entries()){
  assert.equal(faq.label,data.bot.faqs[index].label);
