@@ -66,6 +66,12 @@ test('un conflicto de contenido conserva GitHub intacto',async()=>{
 test('rechaza medios ausentes antes de crear blobs o commits',async()=>{
  const fake=fakeGithub({files:[]});await assert.rejects(publish(fake),/Falta el archivo/);assert.equal(fake.calls.filter(x=>x.method==='POST').length,0);
 });
+test('el autoguardado reutiliza los medios ya publicados sin volver a subirlos',async()=>{
+ const data=structuredClone(original);data.visual.logo='assets/cargas/escudo-ya-publicado.png';
+ const fake=fakeGithub({files:[...mediaPaths(original),data.visual.logo]});let reads=0;
+ await publish(fake,data,async()=>{reads++;return new Blob(['archivo existente']);});
+ assert.equal(reads,0);assert.ok(!fake.entries.some(entry=>entry.path===data.visual.logo));
+});
 test('un fallo de subida y una edición concurrente nunca sobrescriben la rama',async()=>{
  const upload=fakeGithub({failBlob:true});await assert.rejects(publish(upload));assert.equal(upload.ref,'parent');
  const race=fakeGithub({race:true});await assert.rejects(publish(race),/proyecto cambió/);assert.equal(race.ref,'someone-else');

@@ -40,6 +40,7 @@ export function createGithubPublisher(config, access, {fetchApi=fetch}={}) {
    const existing=new Set(tree.tree.filter(x=>x.type==='blob'&&x.mode==='100644').map(x=>x.path));
    const assets=[];let total=0;
    for(const name of mediaPaths(content)){
+    if(existing.has(name))continue;
     const file=name.startsWith('assets/cargas/')?await getFile(name):null;
     if(file){total+=file.size;assets.push([name,file]);}
     else if(!existing.has(name))throw Error('Falta el archivo «'+name+'». Selecciónelo nuevamente antes de guardar.');

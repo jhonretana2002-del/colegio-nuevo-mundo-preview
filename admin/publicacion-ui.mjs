@@ -1,8 +1,8 @@
-import {createGithubPublisher,checkPublication} from './github-publisher.mjs';
+import {createGithubPublisher,checkPublication} from './github-publisher.mjs?v=2';
 const pendingKey='cnm-publicacion-pendiente-v1';
 const $=id=>document.getElementById(id);
 
-export function bindPublication({getContent,getSnapshot,saveLocal,onSaved}) {
+export function bindPublication({getContent,getSnapshot,saveLocal,onSaved,onReady=()=>{}}) {
  let publisher=null,busy=false,pending=null,timer=null,attempts=0;
  const message=text=>{$('publication-message').textContent=text;};
  const setBusy=value=>{busy=value;$('fields').inert=value;$('categories').inert=value;$('quick-save').disabled=value;$('connect-github').disabled=value;$('disconnect-github').disabled=value;};
@@ -18,7 +18,7 @@ export function bindPublication({getContent,getSnapshot,saveLocal,onSaved}) {
    const candidate=createGithubPublisher(await response.json(),access);
    const current=await candidate.connect();
    if(JSON.stringify(current.content)!==getSnapshot())throw Error('Hay una versión más reciente en GitHub. Su borrador se conserva; recargue antes de conectar.');
-   publisher=candidate;$('disconnect-github').hidden=false;$('connection-status').textContent='GitHub conectado para esta pestaña';$('github-dialog').close();message('Conectado. Pulse Guardar cambios para confirmar y publicar.');
+   publisher=candidate;$('disconnect-github').hidden=false;$('connection-status').textContent='GitHub conectado para esta pestaña';$('github-dialog').close();message('Conectado. Los cambios válidos se publicarán automáticamente tras 10 segundos sin editar.');onReady();
   }catch(error){forget();$('github-error').textContent=error.message;}
   finally{$('confirm-connect').disabled=false;}
  });
@@ -27,7 +27,7 @@ export function bindPublication({getContent,getSnapshot,saveLocal,onSaved}) {
   clearTimeout(timer);message('Guardado en GitHub. Esperando que la página muestre la nueva versión…');
   try{
    if(await checkPublication(getContent().publicUrl,pending)){
-    pending=null;localStorage.removeItem(pendingKey);message('Cambios publicados. Ya puede ver la página actualizada.');$('check-publication').hidden=true;return;
+    pending=null;try{localStorage.removeItem(pendingKey);}catch{}message('Cambios publicados. Ya puede ver la página actualizada.');$('check-publication').hidden=true;onReady();return;
    }
   }catch{}
   attempts++;
@@ -39,12 +39,13 @@ export function bindPublication({getContent,getSnapshot,saveLocal,onSaved}) {
  window.addEventListener('beforeunload',event=>{if(busy){event.preventDefault();event.returnValue='';}});
  return {
   isBusy:()=>busy,
-  async save(){
-   if(busy)return;
-   if(pending){message('Ya hay una publicación guardada. Espere a que termine o compruebe su estado antes de volver a publicar.');return;}
-   if(!publisher){$('github-dialog').showModal();$('github-access').focus();return;}
-   if(!window.confirm('¿Desea guardar estos cambios y aplicarlos a la página del colegio?'))return;
-   if(!saveLocal())return;
+  canPublish:()=>Boolean(publisher)&&!pending&&!busy,
+  async save({automatic=false}={}){
+   if(busy)return false;
+   if(pending){if(!automatic)message('Ya hay una publicación guardada. Espere a que termine o compruebe su estado antes de volver a publicar.');return false;}
+   if(!publisher){if(!automatic){$('github-dialog').showModal();$('github-access').focus();}return false;}
+   if(!automatic&&!window.confirm('¿Desea guardar estos cambios y aplicarlos a la página del colegio?'))return false;
+   if(!saveLocal())return false;
    const content=structuredClone(getContent());setBusy(true);message('Validando y preparando la página…');
    try{
     const response=await fetch('../partials/lumi.html',{cache:'no-store'});if(!response.ok)throw Error('No se pudo cargar la plantilla de Lumi.');
@@ -55,8 +56,9 @@ export function bindPublication({getContent,getSnapshot,saveLocal,onSaved}) {
     onSaved(content);
     $('publication-link').href=content.publicUrl+'?revision='+result.hash;$('publication-link').hidden=false;
     void check();
-   }catch(error){message(error.message);}
-   finally{setBusy(false);$('quick-save').disabled=JSON.stringify(getContent())===getSnapshot();}
+    return true;
+   }catch(error){message(error.message);return false;}
+   finally{setBusy(false);$('quick-save').disabled=JSON.stringify(getContent())===getSnapshot();onReady();}
   },
  };
 }
