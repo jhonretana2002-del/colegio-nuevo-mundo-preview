@@ -7,4 +7,3 @@ const template="# managed-by-colegio-nuevo-mundo\nserver {\n    listen 80;\n    
  return template.replaceAll('@@DOMAIN@@',url.hostname).replaceAll('@@KEY@@',key).replaceAll('@@PORT@@',String(port));
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))process.stdout.write(renderNginx({origin:process.env.SITE_ORIGIN,port:Number(process.env.PORT),key:process.env.EDITOR_KEY}));
-

@@ -23,7 +23,13 @@ export function bindServerPublication({getContent,getSnapshot,saveLocal,onSaved,
    $('fields').inert=true;$('categories').inert=true;$('quick-save').disabled=true;$('publication-message').textContent='Guardando cambios en el servidor…';
    const content=structuredClone(getContent());
    try{
-    for(const name of mediaPaths(content).filter(name=>name.startsWith('assets/cargas/'))){const file=await getFile(name).catch(()=>null);if(file)await api('/api/editor/media?path='+encodeURIComponent(name),file);}
+    for(const name of mediaPaths(content).filter(name=>name.startsWith('assets/cargas/'))){
+     const endpoint='/api/editor/media?path='+encodeURIComponent(name);
+     const existing=await fetch(endpoint,{cache:'no-store',credentials:'same-origin'});
+     if(existing.ok)continue;
+     if(existing.status!==404)throw Error('No se pudo comprobar la biblioteca de archivos. Recargue el panel antes de reintentar.');
+     const file=await getFile(name).catch(()=>null);if(file)await api(endpoint,file);
+    }
     const result=await api('/api/editor/publish',{content,expectedHash:await contentHash(JSON.parse(getSnapshot()))},true);
     // Verificar lo que realmente sirve el dominio antes de mostrar éxito.
     const proof=await fetch('/contenido/publicacion.json?revision='+result.hash,{cache:'no-store'});if(!proof.ok||(await proof.json()).contentHash!==result.hash)throw Error('El servidor guardó la versión, pero no se pudo comprobar la página. Recargue antes de reintentar.');

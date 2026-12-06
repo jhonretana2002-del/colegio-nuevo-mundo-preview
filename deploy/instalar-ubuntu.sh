@@ -22,6 +22,7 @@ for target in "$APP" "$DATA" "$CONF"; do [[ ! -L "$target" ]] || die "$target no
 (cd "$SOURCE" && sha256sum --check --status deploy/manifest.sha256) || die 'El paquete está incompleto o fue modificado.'
 AVAILABLE_KB="$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)"
 [[ ${AVAILABLE_KB:-0} -ge 786432 ]] || die 'Se requieren al menos 768 MB disponibles sin quitar memoria a Minecraft. Revise free -h.'
+for volume in /opt /var /tmp; do FREE_KB="$(df -Pk "$volume" | awk 'NR==2 {print $4}')"; [[ ${FREE_KB:-0} -ge 1048576 ]] || die "Se requiere al menos 1 GB libre en $volume sin usar el espacio reservado a Minecraft."; done
 if command -v nginx >/dev/null; then
   nginx -t || die 'Nginx ya tenía un error. No se modificará la configuración hasta corregirlo.'
 elif ss -H -ltn '( sport = :80 or sport = :443 )' | grep -q .; then
@@ -173,7 +174,7 @@ install -m 644 "$NEW_APP/deploy/colegio-backup.service" /etc/systemd/system/cole
 install -m 644 "$NEW_APP/deploy/colegio-backup.timer" /etc/systemd/system/colegio-backup.timer
 systemctl daemon-reload
 systemctl enable --now colegio-backup.timer
-/usr/local/sbin/colegio-respaldar
+nice -n 10 /usr/local/sbin/colegio-respaldar
 touch "$CONF/installed"
 printf '\nINSTALACIÓN COMPLETADA\nPágina: https://%s/\nPanel: https://%s/admin/\nUsuario: %s\n' "$DOMAIN" "$DOMAIN" "$ADMIN_USER"
 printf 'Pterodactyl, MariaDB, Docker, el firewall y los puertos 25565/19132 no se han reconfigurado.\n'

@@ -82,6 +82,11 @@ export async function createPortableApp({appRoot=defaultApp,dataRoot,origin,edit
    if(req.method==='GET'&&pathname==='/api/editor/runtime.js'){
     res.writeHead(200,{'Content-Type':mime['.js'],'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end('window.colegioServer = {enabled:true};\n');return;
    }
+   if(req.method==='GET'&&pathname==='/api/editor/media'){
+    const name=parsed.searchParams.get('path')??'';if(!uploadPattern.test(name))throw fail(400,'Ruta de archivo inválida.');
+    try{await mediaFile(name);}catch(error){if(error.code==='ENOENT')throw fail(404,'Archivo todavía no subido.');throw error;}
+    json(res,200,{path:name,exists:true});return;
+   }
    if(req.method==='POST'&&pathname==='/api/editor/media'){
     const name=parsed.searchParams.get('path')??'';const match=uploadPattern.exec(name);if(!match)throw fail(400,'El nombre del archivo no es válido.');
     const data=await body(req,(match[2]==='mp4'?100:12)*1024*1024);

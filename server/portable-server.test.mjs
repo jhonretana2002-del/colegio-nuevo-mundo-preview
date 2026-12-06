@@ -53,6 +53,8 @@ test('un conflicto o contenido inválido conserva la versión anterior completa'
 test('acepta medios con huella válida, rechaza archivos falsos y permite streaming',async t=>{
  const {url,headers,app,publish}=await fixture(t);const png=Buffer.from([137,80,78,71,13,10,26,10,1,2,3]);const hash=createHash('sha256').update(png).digest('hex').slice(0,12);const name=`assets/cargas/escudo-${hash}.png`;
  let response=await fetch(url+'/api/editor/media?path='+name,{method:'POST',headers,body:png});assert.equal(response.status,200);
+ assert.equal((await fetch(url+'/api/editor/media?path='+name,{headers})).status,200);
+ assert.equal((await fetch(url+'/api/editor/media?path=assets/cargas/falta-123456789012.png',{headers})).status,404);
  response=await fetch(url+'/api/editor/media?path='+name,{method:'POST',headers,body:Buffer.from('otro archivo')});assert.equal(response.status,400);
  const content=await app.current();content.visual.logo=name;assert.equal((await publish(content)).status,200);
  const image=await fetch(url+'/'+name,{headers:{Range:'bytes=0-7'}});assert.equal(image.status,206);assert.equal((await image.arrayBuffer()).byteLength,8);assert.equal(image.headers.get('x-content-type-options'),'nosniff');

@@ -11,7 +11,7 @@ El instalador está diseñado para añadir una web independiente al Nginx del se
 - Crea su propio servicio, usuario y carpetas. Usa un puerto interno libre entre 14874 y 14900, accesible solo desde el mismo servidor.
 - Nginx comparte 80/443 mediante nombres de dominio. Solo se añade `colegio-nuevo-mundo.conf`; se valida la configuración y se hace una recarga, no se reinicia Nginx.
 - Si detecta otro servidor web en 80/443 sin Nginx, o un dominio ya utilizado, se detiene y pide revisión en lugar de reemplazarlo.
-- La web queda limitada a 512 MB de RAM y medio núcleo de CPU; antes de instalar exige al menos 768 MB de memoria disponible. Esto no sustituye medir la carga real del dedicado.
+- La web queda limitada a 512 MB de RAM y medio núcleo de CPU; antes de instalar exige al menos 768 MB de memoria disponible y 1 GB libre en los volúmenes de instalación. Esto no sustituye medir la carga real del dedicado.
 
 Antes de la primera instalación, guarda un snapshot/respaldo del dedicado desde el proveedor. El instalador aún debe probarse en tu servidor concreto; no se ha ejecutado aquí sobre tu instalación de Pterodactyl.
 
