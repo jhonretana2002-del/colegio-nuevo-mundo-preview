@@ -2,7 +2,7 @@
 
 Visualización del diseño: https://jhonretana2002-del.github.io/colegio-nuevo-mundo-preview/
 
-Este repositorio contiene la exportación estática de demostración y un editor de borradores en `/admin/`. El proyecto completo permanece privado. La vista incluye portada, diseño de noticias vacío y recursos gráficos. La publicación directa desde el panel y la gestión de noticias requieren el servidor de la aplicación. No se incluyen bases de datos, cuentas, claves o publicaciones de prueba.
+Este repositorio contiene el sitio estático portable y un editor en `/admin/`. La vista incluye portada, diseño de noticias vacío y recursos gráficos. El panel permite guardar y publicar versiones completas en GitHub con un acceso detallado del propietario, sin base de datos ni servidor adicional. La gestión privada de solicitudes requiere el servidor de la aplicación. No se incluyen bases de datos, cuentas ni claves reales.
 
 La información institucional y la restauración del escudo están sujetas a validación. La demostración solicita no indexación y no representa el lanzamiento oficial.
 
@@ -10,7 +10,9 @@ El inicio incluye una portada audiovisual de ancho completo, presentación breve
 
 ## Gestión de contenidos
 
-El acceso `/admin/` permite editar textos, elegir imágenes y videos de reemplazo, ajustar colores y modificar respuestas de Lumi. Guarda el borrador y los archivos elegidos en este navegador; permite exportar el JSON y descargar cada archivo. No guarda en el servidor ni publica cambios. Consultar `GUIA_DESARROLLO_PRODUCCION.md` para las fases completas de edición, publicación privada y lanzamiento.
+El acceso `/admin/` permite editar textos, elegir imágenes y videos de reemplazo, ajustar colores y modificar respuestas de Lumi. Pulse **Conectar GitHub**, configure un acceso detallado limitado a este repositorio con **Contents: Read and write**, y use **Guardar cambios → Aceptar**. La credencial permanece solo en memoria hasta cerrar, desconectar o recargar la pestaña. Nunca se guarda en el repositorio, localStorage, sessionStorage, URLs ni exportaciones. El panel guarda un respaldo local, valida los archivos, genera las ocho páginas y Lumi, y crea un único commit sin forzar la rama. Confirma la publicación al comprobar la versión de las ocho páginas en GitHub Pages. Los archivos nuevos pueden sumar hasta 50 MB por operación; reduzca los videos antes de publicarlos.
+
+**Guardar solo borrador local** y **Exportar JSON** siguen disponibles y no publican. La publicación depende de que GitHub Pages esté habilitado para `main` y de que el propietario autorice el acceso; la conexión de Codex a GitHub no autoriza automáticamente al navegador. Consulte `GUIA_PUBLICACION_PORTABLE.md` para configuración, recuperación y traslado al dedicado.
 
 La bandeja `/admin/admisiones.html` está preparada para el servicio privado de solicitudes. En esta vista previa no recibe datos personales: el formulario de admisiones actual prepara un mensaje que la familia decide enviar por WhatsApp.
 
@@ -33,6 +35,6 @@ node scripts/servir-sitio.mjs --port 4873
 
 Vista local: `http://127.0.0.1:4873/colegio-nuevo-mundo-preview/`.
 
-Consultar `GUIA_ADAPTACION_CONTENIDOS.md` para edición, datos pendientes, limitaciones y fases de publicación. Esta implementación no activa el panel privado ni publica automáticamente en GitHub Pages.
+Consultar `GUIA_ADAPTACION_CONTENIDOS.md` para edición y datos pendientes. El guardado autenticado del panel publica el sitio en GitHub Pages; las funciones privadas de personal y admisiones continúan pendientes del servidor.
 
 La adaptación audiovisual del 15 de noviembre está documentada en `GUIA_PORTADA_AUDIOVISUAL.md`. Los textos e imágenes de portada se editan en `inicio`, dentro de la misma fuente JSON. Las fuentes y el video se sirven localmente; el video no se descarga automáticamente en móvil, con movimiento reducido o con ahorro de datos disponible en el navegador.

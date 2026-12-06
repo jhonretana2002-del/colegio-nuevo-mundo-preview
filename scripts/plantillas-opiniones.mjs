@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+import assert from '../lib/invariant.mjs';
 export function renderOpinions(data,{e,external}){
  if(data.presentacionOpiniones?.modo==='ejemplos')return renderExamples(data.presentacionOpiniones,e);
  const opinions=(data.opiniones??[]).filter(item=>item.verificada);

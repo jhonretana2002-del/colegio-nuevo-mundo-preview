@@ -1,5 +1,7 @@
 # Guía de desarrollo y paso a producción
 
+> Actualización: la publicación portable desde el panel en GitHub está implementada. Consulte `GUIA_PUBLICACION_PORTABLE.md` para el flujo vigente **Conectar GitHub → Guardar cambios → Aceptar**, la autorización por pestaña y la migración al dedicado. Las secciones siguientes describen el plan del servicio privado y conservan referencias históricas al editor sin publicación; no sustituyen esa guía. La autenticación del personal y las solicitudes privadas siguen requiriendo el servidor.
+
 Esta guía usa el repositorio de GitHub como base de desarrollo y conserva la posibilidad de trasladar el sitio a un servidor propio. El contenido fuente vive en `contenido/colegio.json`; `scripts/generar-sitio.mjs` produce las páginas, la configuración de Lumi y `visual.css`. Los archivos generados no se editan a mano.
 
 ## Estado actual

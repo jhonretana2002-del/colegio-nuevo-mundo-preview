@@ -13,5 +13,10 @@ export function validateDraft(data){
  if(!filled(data.bot?.bienvenida)||!filled(data.bot?.sinRespuesta)||!Array.isArray(data.bot?.faqs)||!data.bot.faqs.length||data.bot.faqs.some(faq=>!faq||!filled(faq.label)||!filled(faq.short)||!filled(faq.answer)||!Array.isArray(faq.keys)||!faq.keys.length||faq.keys.some(key=>!filled(key))||typeof faq.path!=='string'||!faq.path.match(/^(conocenos|oferta-educativa|vida-en-el-colegio|admisiones|contacto)\/(#[a-z0-9-]+)?$/)))errors.push('Revise la bienvenida, las preguntas, las respuestas, las palabras clave y los destinos de Lumi.');
  const tokens=new Set(['requisitos','prematricula','periodo','cursoLectivo','oferta','direccion','horario']);
  if(Array.isArray(data.bot?.faqs)&&data.bot.faqs.some(faq=>typeof faq?.answer==='string'&&[...faq.answer.matchAll(/\{([^{}]+)\}/g)].some(([,key])=>!tokens.has(key))))errors.push('Una respuesta de Lumi contiene una variable desconocida.');
+ const https=value=>{try{const parsed=new URL(value);return parsed.protocol==='https:'&&!parsed.username&&!parsed.password;}catch{return false;}};
+ if(!/^\/[a-zA-Z0-9/_-]*\/?$/.test(data.basePath)||!https(data.publicUrl))errors.push('Revise la dirección del sitio.');
+ if([data.contacto.facebook,data.contacto.instagram,data.contacto.mapa,data.inicio.video.fuente,data.inicio.video.licencia,...(data.opiniones??[]).filter(x=>x.verificada).map(x=>x.fuente)].some(value=>!https(value)))errors.push('Los enlaces externos deben usar HTTPS y no contener credenciales.');
+ if(data.contacto.mapaEmbed){try{const map=new URL(data.contacto.mapaEmbed);if(map.protocol!=='https:'||map.hostname!=='www.google.com'||!map.pathname.startsWith('/maps/embed'))errors.push('El mapa incrustado debe proceder de Google Maps.');}catch{errors.push('Revise el mapa incrustado.');}}
+ if(data.galeria.some(item=>!/^[a-z][a-z0-9-]*$/.test(item.posicion)))errors.push('Revise la posición de las imágenes.');
  return errors;
 }

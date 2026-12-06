@@ -1,5 +1,6 @@
 import {validateDraft} from './validacion.mjs';
 import {saveFile,getFile,filePath} from './archivos.mjs';
+import {bindPublication} from './publicacion-ui.mjs';
 const $=id=>document.getElementById(id);
 const demoKey='cnm-panel-borrador-v2';
 const rescueKey='cnm-panel-borrador-rescate-v1';
@@ -15,6 +16,13 @@ const groups=[
  ['Más contenido','Campos adicionales que también se usan en la página y deben poder revisarse.',[]]
 ];
 let original,draft,undo,sourceSnapshot,active=0,savedDraft=false,undoSaved=false;
+let uploading=false;
+const publication=bindPublication({
+ getContent:()=>draft,
+ getSnapshot:()=>sourceSnapshot,
+ saveLocal:()=>saveDraft(false),
+ onSaved:content=>{original=structuredClone(content);draft=structuredClone(content);sourceSnapshot=JSON.stringify(content);savedDraft=false;undo=null;render();update();},
+});
 const labels=new Map();
 const previewUrls=new Set();
 const get=(obj,path)=>path.split('.').reduce((value,key)=>value[key],obj);
@@ -24,7 +32,7 @@ const changes=()=>[...labels].filter(([path])=>JSON.stringify(get(original,path)
 function downloadJson(content,name){const blob=new Blob([JSON.stringify(content,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const link=make('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 function update(){
  $('preview-eyebrow').textContent=draft.inicio.antetitulo;$('preview-title').textContent=draft.inicio.titulo.join('\n');$('preview-description').textContent=draft.inicio.descripcion;
- const n=changes().length;$('state').textContent=n?`${n} ${n===1?"campo modificado":"campos modificados"} · ${savedDraft?'borrador local guardado':'sin guardar'} · sin publicar`:'Contenido original · sin cambios';$('undo').disabled=!undo;$('discard').disabled=!n&&!savedDraft;$('quick-save').disabled=!n||savedDraft;
+ const n=changes().length;$('state').textContent=n?`${n} ${n===1?"campo modificado":"campos modificados"} · ${savedDraft?'borrador local guardado':'sin guardar'} · sin publicar`:'Contenido original · sin cambios';$('undo').disabled=!undo;$('discard').disabled=!n&&!savedDraft;$('quick-save').disabled=!n||publication.isBusy();
 }
 function render(){
  for(const url of previewUrls)URL.revokeObjectURL(url);previewUrls.clear();
@@ -62,7 +70,8 @@ function render(){
    chooser.addEventListener('change',async()=>{
     const file=chooser.files?.[0];if(!file)return;const extension=file.name.split('.').pop().toLowerCase();const accepted=video?extension==='mp4'&&file.type==='video/mp4':['webp','jpg','jpeg','png'].includes(extension)&&['image/webp','image/jpeg','image/png'].includes(file.type);
     if(!accepted||file.size>(video?100:10)*1024*1024){message.textContent='Archivo no admitido. '+formats;chooser.value='';return;}
-    try{const target=await filePath(file);await saveFile(target,file);undo=structuredClone(draft);undoSaved=savedDraft;savedDraft=false;set(path,target);input.value=target;$('review').hidden=true;update();await refresh();}catch{message.textContent='No se pudo guardar el archivo en este navegador. Revise el espacio disponible.';}
+    uploading=true;
+    try{const target=await filePath(file);await saveFile(target,file);undo=structuredClone(draft);undoSaved=savedDraft;savedDraft=false;set(path,target);input.value=target;$('review').hidden=true;update();await refresh();}catch{message.textContent='No se pudo guardar el archivo en este navegador. Revise el espacio disponible.';}finally{uploading=false;}
     chooser.value='';
    });
    download.addEventListener('click',async()=>{const file=await getFile(input.value);if(!file)return;const url=URL.createObjectURL(file);const link=make('a');link.href=url;link.download=input.value.split('/').pop();link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);});
@@ -78,18 +87,27 @@ $('form').addEventListener('submit',event=>{
  if(!items.length)$('changes').append(make('p','No hay cambios para guardar.'));
  $('download').disabled=errors.length>0||items.length===0;$('export').disabled=errors.length>0||items.length===0;$('review').hidden=false;$('review-title').focus();
 });
-$('undo').addEventListener('click',()=>{if(!undo)return;draft=undo;savedDraft=undoSaved;undo=null;$('review').hidden=true;render();update();});
-$('discard').addEventListener('click',()=>{localStorage.removeItem(demoKey);draft=structuredClone(original);savedDraft=false;undo=null;$('review').hidden=true;render();update();});
-function saveDraft(){
+$('undo').addEventListener('click',()=>{if(!undo||publication.isBusy())return;draft=undo;savedDraft=undoSaved;undo=null;$('review').hidden=true;render();update();});
+$('discard').addEventListener('click',()=>{if(publication.isBusy()||!window.confirm('¿Desea descartar el borrador local?'))return;try{localStorage.removeItem(demoKey);}catch{$('state').textContent='No se pudo descartar el borrador local.';return;}draft=structuredClone(original);savedDraft=false;undo=null;$('review').hidden=true;render();update();});
+function saveDraft(confirm=true){
  if(validateDraft(draft).length){$('form').requestSubmit();return;}
- if(!changes().length)return;
+ if(!changes().length)return false;
+ if(confirm&&!window.confirm('¿Desea guardar el borrador en este navegador? Esta opción no publica la página.'))return false;
  try{
   localStorage.setItem(demoKey,JSON.stringify({sourceSnapshot,content:draft}));
-  savedDraft=true;undo=null;$('review').hidden=true;update();
- }catch{$('state').textContent='Este navegador no permitió guardar. Revise el espacio disponible o su configuración.';}
+  savedDraft=true;undo=null;$('review').hidden=true;update();return true;
+ }catch{$('state').textContent='Este navegador no permitió guardar. Revise el espacio disponible o su configuración.';return false;}
 }
-$('quick-save').addEventListener('click',saveDraft);
-$('download').addEventListener('click',saveDraft);
+function saveAndPublish(){
+ if(publication.isBusy())return;
+ if(uploading){$('state').textContent='Espere a que termine de prepararse el archivo antes de guardar.';return;}
+ if(validateDraft(draft).length){$('form').requestSubmit();return;}
+ if(!changes().length){$('state').textContent='No hay cambios para guardar.';return;}
+ void publication.save();
+}
+$('quick-save').addEventListener('click',saveAndPublish);
+$('download').addEventListener('click',saveAndPublish);
+$('save-local').addEventListener('click',()=>{if(!publication.isBusy())saveDraft();});
 $('export').addEventListener('click',async()=>{
  if(validateDraft(draft).length||!changes().length)return;
  for(const [path] of groups[6][2].filter(field=>field[2]==='media')){const value=get(draft,path);if(value.startsWith('assets/cargas/')&&!await getFile(value).catch(()=>null)){$('errors').textContent='Falta un archivo seleccionado en este navegador. Vuelva a elegirlo antes de exportar.';return;}}
@@ -100,6 +118,7 @@ try{
  try{
   const saved=JSON.parse(localStorage.getItem(demoKey));
   if(saved?.sourceSnapshot===sourceSnapshot&&saved.content?.basePath===source.basePath&&saved.content?.publicUrl===source.publicUrl&&saved.content?.visual&&saved.content?.bot&&!validateDraft(saved.content).length){draft=structuredClone(saved.content);savedDraft=true;}
+  else if(saved?.content&&JSON.stringify(saved.content)===sourceSnapshot)localStorage.removeItem(demoKey);
   else if(saved?.content&&!localStorage.getItem(rescueKey))localStorage.setItem(rescueKey,JSON.stringify(saved.content));
   const previous=JSON.parse(localStorage.getItem(rescueKey));
   if(previous){const banner=$('stale-draft');banner.replaceChildren(make('p','Se conservó una copia de un borrador anterior que no se pudo cargar. Puede descargarla antes de descartarla.'));const download=make('button','Descargar borrador anterior');download.type='button';download.addEventListener('click',()=>downloadJson(previous,'colegio-borrador-anterior.json'));const remove=make('button','Descartar copia anterior');remove.type='button';remove.addEventListener('click',()=>{localStorage.removeItem(rescueKey);banner.hidden=true;});banner.append(download,remove);banner.hidden=false;}
