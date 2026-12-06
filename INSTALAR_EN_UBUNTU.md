@@ -66,6 +66,8 @@ https://TU_DOMINIO/admin/
 4. Las imágenes y videos pueden tardar según el tamaño y la conexión. Los campos inválidos no se publican.
 5. Comprueba también que puedes entrar en Pterodactyl y en Minecraft Java/Bedrock como antes.
 
+La categoría **Testimonios y valoraciones** permite agregar, editar y quitar entradas del carrusel. Las valoraciones de muestra se mantienen inicialmente. Puede elegir mostrar ejemplos, testimonios reales revisados o ambos; los testimonios recibidos directamente no necesitan un enlace de Facebook. Nombre, comentario y estrellas se editan desde el panel. Para incorporar la opción a una instalación anterior, actualice el código con el paquete nuevo; el instalador conserva el contenido guardado.
+
 El servidor anterior de GitHub Pages sigue siendo una copia independiente; esta instalación no sincroniza automáticamente los cambios del dedicado a GitHub. Los respaldos del dedicado son los que conservan el contenido editado allí.
 
 ## 5. Dónde queda todo

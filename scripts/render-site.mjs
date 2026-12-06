@@ -1,6 +1,6 @@
 import assert from '../lib/invariant.mjs';
-import {renderHome, renderNavigation} from './plantillas-portada.mjs';
-import {validateDraft} from '../admin/validacion.mjs';
+import {renderHome, renderNavigation} from './plantillas-portada.mjs?v=2';
+import {validateDraft} from '../admin/validacion.mjs?v=2';
 
 // Mismo generador en el navegador y en cualquier servidor con Node.js.
 export function renderSite(data, lumiTemplate) {

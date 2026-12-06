@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {createPortableApp} from './portable-server.mjs';
+import {newTestimonial} from '../lib/testimonials.mjs';
 const key='private-test-key-'.repeat(5),origin='https://colegio.example';
 async function fixture(t){
  const root=await mkdtemp(path.join(tmpdir(),'colegio-portable-test-'));
@@ -61,4 +62,11 @@ test('acepta medios con huella válida, rechaza archivos falsos y permite stream
 });
 test('no expone código de servidor, instalación, Git ni configuración privada',async t=>{
  const {url}=await fixture(t);for(const name of ['.git/config','.env','server/portable-server.mjs','deploy/instalar-ubuntu.sh','assets/../server/portable-server.mjs'])assert.equal((await fetch(url+'/'+name)).status,404,name);
+});
+test('guarda altas, cambios y bajas de valoraciones sin rechazar la nueva longitud',async t=>{
+ const {app,publish,url}=await fixture(t);const data=await app.current();const initial=data.presentacionOpiniones.ejemplos.length;
+ data.presentacionOpiniones.ejemplos.push({autor:'Ejemplo de prueba',texto:'Texto de prueba',puntuacion:4,tipo:'ejemplo'});assert.equal((await publish(data)).status,200);assert.equal((await app.current()).presentacionOpiniones.ejemplos.length,initial+1);
+ data.presentacionOpiniones.ejemplos.splice(0,1);data.presentacionOpiniones.ejemplos[0].texto='Comentario editado desde el panel';assert.equal((await publish(data)).status,200);assert.match(await(await fetch(url+'/')).text(),/Comentario editado desde el panel/);
+ const opinion={...newTestimonial(),autor:'Familia de prueba',texto:'Testimonio de prueba',verificada:true};data.opiniones.push(opinion);data.presentacionOpiniones.modo='mixto';assert.equal((await publish(data)).status,200);assert.match(await(await fetch(url+'/')).text(),/Familia de prueba/);
+ data.opiniones.pop();assert.equal((await publish(data)).status,200);assert.doesNotMatch(await(await fetch(url+'/')).text(),/Familia de prueba/);
 });

@@ -1,6 +1,6 @@
 import {mediaPaths} from '../lib/portable-content.mjs';
-import {renderPublication} from '../scripts/render-publication.mjs';
-import {validateDraft} from './validacion.mjs';
+import {renderPublication} from '../scripts/render-publication.mjs?v=2';
+import {validateDraft} from './validacion.mjs?v=2';
 
 const encode = bytes => { let text=''; for(let i=0;i<bytes.length;i+=8192)text+=String.fromCharCode(...bytes.subarray(i,i+8192)); return btoa(text); };
 const decode = text => new TextDecoder().decode(Uint8Array.from(atob(text.replace(/\s/g,'')),c=>c.charCodeAt(0)));

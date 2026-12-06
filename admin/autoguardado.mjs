@@ -1,3 +1,4 @@
+import {compatibleTestimonialsList} from '../lib/testimonials.mjs';
 // Sin dependencias del alojamiento: solo programa el respaldo y el publicador conectados.
 export function createAutosave({saveLocal,publish,isDirty,isValid,isBusy,canPublish,onStatus=()=>{},
  localDelay=2000,publishDelay=10000,now=Date.now,setTimer=setTimeout,clearTimer=clearTimeout}) {
@@ -35,13 +36,15 @@ export function createAutosave({saveLocal,publish,isDirty,isValid,isBusy,canPubl
 }
 
 // Permite recuperar campos incompletos sin aceptar un documento con estructura dañada.
-export function compatibleDraft(source,value){
+export function compatibleDraft(source,value,fieldPath=''){
+ if(fieldPath==='opiniones')return compatibleTestimonialsList(value);
+ if(fieldPath==='presentacionOpiniones.ejemplos')return compatibleTestimonialsList(value,true);
  if(source===null)return value===null||['string','number'].includes(typeof value);
  if(Array.isArray(source)){
   if(!Array.isArray(value))return false;
   if(source.every(x=>typeof x==='string'))return value.every(x=>typeof x==='string');
-  return source.length===value.length&&source.every((x,i)=>compatibleDraft(x,value[i]));
+  return source.length===value.length&&source.every((x,i)=>compatibleDraft(x,value[i],fieldPath+'.'+i));
  }
- if(typeof source==='object')return value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(source).length===Object.keys(value).length&&Object.keys(source).every(key=>Object.hasOwn(value,key)&&compatibleDraft(source[key],value[key]));
+ if(typeof source==='object')return value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(source).length===Object.keys(value).length&&Object.keys(source).every(key=>Object.hasOwn(value,key)&&compatibleDraft(source[key],value[key],fieldPath?fieldPath+'.'+key:key));
  return typeof source===typeof value||(typeof source==='number'&&value===null);
 }

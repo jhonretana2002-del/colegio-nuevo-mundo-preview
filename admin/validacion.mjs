@@ -1,3 +1,4 @@
+import {validateTestimonials} from '../lib/testimonials.mjs';
 export function validateDraft(data){
  const errors=[];const a=data.admisiones;
  if(!data.nombre.trim()||data.inicio.titulo.some(line=>!line.trim()))errors.push('Complete el nombre del colegio y las tres líneas del título.');
@@ -15,8 +16,8 @@ export function validateDraft(data){
  if(Array.isArray(data.bot?.faqs)&&data.bot.faqs.some(faq=>typeof faq?.answer==='string'&&[...faq.answer.matchAll(/\{([^{}]+)\}/g)].some(([,key])=>!tokens.has(key))))errors.push('Una respuesta de Lumi contiene una variable desconocida.');
  const https=value=>{try{const parsed=new URL(value);return parsed.protocol==='https:'&&!parsed.username&&!parsed.password;}catch{return false;}};
  if(!/^\/[a-zA-Z0-9/_-]*\/?$/.test(data.basePath)||!https(data.publicUrl))errors.push('Revise la dirección del sitio.');
- if([data.contacto.facebook,data.contacto.instagram,data.contacto.mapa,data.inicio.video.fuente,data.inicio.video.licencia,...(data.opiniones??[]).filter(x=>x.verificada).map(x=>x.fuente)].some(value=>!https(value)))errors.push('Los enlaces externos deben usar HTTPS y no contener credenciales.');
+ if([data.contacto.facebook,data.contacto.instagram,data.contacto.mapa,data.inicio.video.fuente,data.inicio.video.licencia,...(data.opiniones??[]).filter(x=>x.verificada&&x.fuente).map(x=>x.fuente)].some(value=>!https(value)))errors.push('Los enlaces externos deben usar HTTPS y no contener credenciales.');
  if(data.contacto.mapaEmbed){try{const map=new URL(data.contacto.mapaEmbed);if(map.protocol!=='https:'||map.hostname!=='www.google.com'||!map.pathname.startsWith('/maps/embed'))errors.push('El mapa incrustado debe proceder de Google Maps.');}catch{errors.push('Revise el mapa incrustado.');}}
  if(data.galeria.some(item=>!/^[a-z][a-z0-9-]*$/.test(item.posicion)))errors.push('Revise la posición de las imágenes.');
- return errors;
+ return [...errors,...validateTestimonials(data)];
 }

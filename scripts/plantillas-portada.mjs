@@ -1,4 +1,4 @@
-import {renderOpinions} from './plantillas-opiniones.mjs';
+import {renderOpinions} from './plantillas-opiniones.mjs?v=2';
 /* Componentes de portada. Los textos y recursos editables viven en colegio.json. */
 export function renderNavigation(current, pages, {e, url}) {
   const sections = {

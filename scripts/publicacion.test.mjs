@@ -5,6 +5,7 @@ import {renderSite} from './render-site.mjs';
 import {renderPublication} from './render-publication.mjs';
 import {mediaPaths} from '../lib/portable-content.mjs';
 import {createGithubPublisher,checkPublication} from '../admin/github-publisher.mjs';
+import {newTestimonial} from '../lib/testimonials.mjs';
 const original=JSON.parse(await readFile(new URL('../contenido/colegio.json',import.meta.url),'utf8'));
 const lumi=await readFile(new URL('../partials/lumi.html',import.meta.url),'utf8');
 const config={repository:'test/site',branch:'main'};
@@ -62,6 +63,10 @@ test('publicación atómica: JSON, ocho páginas y multimedia en un único commi
 test('un conflicto de contenido conserva GitHub intacto',async()=>{
  const current=structuredClone(original);current.nombre='Otro editor';const fake=fakeGithub({current});
  await assert.rejects(publish(fake),/proyecto cambió/);assert.equal(fake.calls.filter(x=>x.method==='POST'||x.method==='PATCH').length,0);
+});
+test('el guardado en GitHub incorpora testimonios nuevos y conserva las valoraciones actuales',async()=>{
+ const fake=fakeGithub();const content=structuredClone(original);content.opiniones.push({...newTestimonial(),autor:'Familia de prueba',texto:'Testimonio de prueba',verificada:true,puntuacion:4});content.presentacionOpiniones.modo='mixto';
+ await publish(fake,content);const entry=fake.entries.find(x=>x.path==='index.html');const html=fake.blobs.get(entry.sha).content;assert.match(html,/Familia de prueba/);assert.match(html,/Laura Méndez/);assert.match(html,/4 \/ 5 · Valoración compartida con el colegio/);
 });
 test('rechaza medios ausentes antes de crear blobs o commits',async()=>{
  const fake=fakeGithub({files:[]});await assert.rejects(publish(fake),/Falta el archivo/);assert.equal(fake.calls.filter(x=>x.method==='POST').length,0);

@@ -18,6 +18,8 @@ El acceso `/admin/` permite editar textos, elegir imágenes y videos de reemplaz
 
 La bandeja `/admin/admisiones.html` está preparada para el servicio privado de solicitudes. En esta vista previa no recibe datos personales: el formulario de admisiones actual prepara un mensaje que la familia decide enviar por WhatsApp.
 
+En **Testimonios y valoraciones** puede editar nombres, comentarios y estrellas, agregar entradas y quitarlas con confirmación. Se conservan las tres valoraciones actuales con su identificación de ejemplos de diseño. Los testimonios reales se gestionan por separado: nombre, comentario, fecha, calificación opcional, enlace de origen opcional cuando se reciben directamente y confirmación del vínculo familiar. El selector permite mostrar ejemplos, testimonios revisados o ambos. Los cambios usan el mismo guardado manual y automático del panel, tanto en GitHub como en el dedicado; quitar una entrada puede deshacerse antes de publicarla.
+
 ## Lumi
 
 El asistente de matrícula se llama Lumi. El botón conserva el personaje y el emblema de la imagen de referencia; la mano se recorta en una capa y gira suavemente sobre la muñeca. El aro dorado, la cabeza y el cuerpo permanecen estables. La preferencia de reducir movimiento desactiva el saludo.

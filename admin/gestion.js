@@ -1,7 +1,8 @@
-import {validateDraft} from './validacion.mjs';
+import {validateDraft} from './validacion.mjs?v=2';
 import {saveFile,getFile,filePath} from './archivos.mjs';
-import {bindPublication} from './publicacion-ui.mjs?v=3';
-import {createAutosave,compatibleDraft} from './autoguardado.mjs';
+import {bindPublication} from './publicacion-ui.mjs?v=4';
+import {createAutosave,compatibleDraft} from './autoguardado.mjs?v=2';
+import {renderTestimonials} from './testimonios.mjs';
 const $=id=>document.getElementById(id);
 const demoKey='cnm-panel-borrador-v2';
 const rescueKey='cnm-panel-borrador-rescate-v1';
@@ -14,7 +15,8 @@ const groups=[
  ['Vida en el colegio','Edite la propuesta, los servicios y las experiencias que se muestran a las familias.',[]],
  ['Multimedia y apariencia','Seleccione una imagen o un video para preparar su reemplazo. El archivo queda en este navegador hasta que lo exporte y un responsable lo incorpore al sitio.',[]],
  ['Lumi','Edite los mensajes, las preguntas frecuentes, las palabras clave y las respuestas del asistente.',[]],
- ['Más contenido','Campos adicionales que también se usan en la página y deben poder revisarse.',[]]
+ ['Más contenido','Campos adicionales que también se usan en la página y deben poder revisarse.',[]],
+ ['Testimonios y valoraciones','Agregue, edite o quite valoraciones. Los ejemplos y testimonios reales permanecen identificados por separado.',[]]
 ];
 let original,draft,undo,sourceSnapshot,active=0,savedDraft=false,undoSaved=false;
 let uploading=0;
@@ -37,7 +39,7 @@ autosave=createAutosave({
 });
 const labels=new Map();
 const previewUrls=new Set();
-const get=(obj,path)=>path.split('.').reduce((value,key)=>value[key],obj);
+const get=(obj,path)=>path.split('.').reduce((value,key)=>value?.[key],obj);
 function set(path,value){const parts=path.split('.');const key=parts.pop();parts.reduce((node,key)=>node[key],draft)[key]=value;}
 function make(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
 const changes=()=>[...labels].filter(([path])=>JSON.stringify(get(original,path))!==JSON.stringify(get(draft,path)));
@@ -52,6 +54,11 @@ function render(){
  for(const url of previewUrls)URL.revokeObjectURL(url);previewUrls.clear();
  const [title,description,fields]=groups[active];$('section-title').textContent=title;$('section-description').textContent=description;$('fields').replaceChildren();
  document.querySelectorAll('#categories button').forEach((button,i)=>button.setAttribute('aria-pressed',String(i===active)));
+ if(title==='Testimonios y valoraciones'){
+  renderTestimonials({content:draft,container:$('fields'),change:(mutate,rerender)=>{
+   undo=structuredClone(draft);undoSaved=savedDraft;savedDraft=false;mutate();$('review').hidden=true;if(rerender)render();update();
+  }});return;
+ }
  fields.forEach(([path,label,type='short'])=>{
   const box=make('div',undefined,'field');const lab=make('label',label);const input=make(['text','list'].includes(type)?'textarea':'input');input.id='field-'+path.replaceAll('.','-');lab.htmlFor=input.id;
   if(input.tagName==='INPUT')input.type=type==='number'?'number':type==='email'?'email':type==='color'?'color':type==='bool'?'checkbox':type==='url'?'url':'text';
@@ -96,7 +103,7 @@ function render(){
 }
 $('form').addEventListener('submit',event=>{
  event.preventDefault();const errors=validateDraft(draft);$('errors').replaceChildren(...errors.map(text=>make('p',text)));$('changes').replaceChildren();
- const items=changes();const display=value=>Array.isArray(value)?value.join('\n'):value??'Pendiente';
+ const items=changes();const display=value=>value&&typeof value==='object'?(Array.isArray(value)&&value.every(x=>typeof x==='string')?value.join('\n'):JSON.stringify(value,null,2)):value??'Pendiente';
  for(const [path,label] of items){const box=make('div',undefined,'change');box.append(make('strong',label),make('p','Original: '+display(get(original,path)),'before'),make('p','Borrador: '+display(get(draft,path))));$('changes').append(box);}
  if(!items.length)$('changes').append(make('p','No hay cambios para guardar.'));
  $('download').disabled=errors.length>0||items.length===0;$('export').disabled=errors.length>0||items.length===0;$('review').hidden=false;$('review-title').focus();
@@ -154,6 +161,7 @@ try{
  original.bot.faqs.forEach((faq,i)=>botFields.push([`bot.faqs.${i}.label`,`Pregunta ${i+1}`],[`bot.faqs.${i}.short`,`Pregunta ${i+1} · título corto`],[`bot.faqs.${i}.keys`,`Pregunta ${i+1} · palabras clave`,'list'],[`bot.faqs.${i}.answer`,`Pregunta ${i+1} · respuesta`,'text'],[`bot.faqs.${i}.link`,`Pregunta ${i+1} · enlace`],[`bot.faqs.${i}.path`,`Pregunta ${i+1} · destino`]));
  const covered=new Set(groups.flatMap(group=>group[2].map(field=>field[0])));
  const collect=(value,path='')=>{
+  if(path==='opiniones'||path==='presentacionOpiniones')return;
   if(path&&['basePath','publicUrl','revision'].includes(path))return;
   if(Array.isArray(value)&&value.every(item=>typeof item==='string')){if(!covered.has(path))groups[8][2].push([path,path,'list']);return;}
   if(value&&typeof value==='object'){Object.entries(value).forEach(([key,item])=>collect(item,path?path+'.'+key:key));return;}
@@ -161,6 +169,7 @@ try{
   groups[8][2].push([path,path,typeof value==='boolean'?'bool':typeof value==='number'?'number':'short']);
  };
  collect(original);
+ labels.set('opiniones','Testimonios y recomendaciones');labels.set('presentacionOpiniones','Valoraciones actuales y presentación');
  groups.forEach(([title,,fields],i)=>{fields.forEach(([path,label])=>labels.set(path,label));const button=make('button',title);button.type='button';button.setAttribute('aria-controls','form');button.addEventListener('click',()=>{active=i;render();});$('categories').append(button);});
  original.pendientes.forEach(text=>$('pending').append(make('li',text)));$('form').hidden=false;render();update();
 }catch{$('state').textContent='No se pudo cargar el contenido. Recargue la página o consulte al administrador.';}

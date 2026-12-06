@@ -1,4 +1,4 @@
-import {createGithubPublisher,checkPublication} from './github-publisher.mjs?v=2';
+import {createGithubPublisher,checkPublication} from './github-publisher.mjs?v=3';
 import {bindServerPublication} from './server-publisher.mjs';
 const pendingKey='cnm-publicacion-pendiente-v1';
 const $=id=>document.getElementById(id);

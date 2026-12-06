@@ -1,5 +1,5 @@
 import {contentText,contentHash} from '../lib/portable-content.mjs';
-import {renderSite} from './render-site.mjs';
+import {renderSite} from './render-site.mjs?v=2';
 
 export async function renderPublication(content,lumiTemplate) {
  const hash=await contentHash(content);
