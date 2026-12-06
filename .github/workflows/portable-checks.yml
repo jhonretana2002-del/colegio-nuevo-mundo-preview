@@ -1,0 +1,32 @@
+name: Verificar paquete portable
+on:
+  push:
+    branches: [main, 'codex/**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verificar scripts y servicio
+        run: |
+          bash -n deploy/instalar-ubuntu.sh
+          bash -n deploy/respaldar.sh
+          node --test scripts/*.test.mjs server/*.test.mjs
+          node scripts/verificar-sitio.mjs
+      - name: Crear y comprobar paquete
+        run: |
+          node scripts/crear-paquete.mjs
+          cd output/portable
+          sha256sum -c colegio-portable-ubuntu.tar.gz.sha256
+          tar -xzf colegio-portable-ubuntu.tar.gz
+          cd colegio-portable
+          sha256sum -c deploy/manifest.sha256
+      - name: Compatibilidad del servicio y scripts en Ubuntu 20.04
+        run: |
+          docker run --rm -e COLEGIO_TEST_CONTAINER=1 -v "$PWD:/project:ro" ubuntu:20.04 bash /project/.github/test-ubuntu20.sh

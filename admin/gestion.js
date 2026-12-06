@@ -1,6 +1,6 @@
 import {validateDraft} from './validacion.mjs';
 import {saveFile,getFile,filePath} from './archivos.mjs';
-import {bindPublication} from './publicacion-ui.mjs?v=2';
+import {bindPublication} from './publicacion-ui.mjs?v=3';
 import {createAutosave,compatibleDraft} from './autoguardado.mjs';
 const $=id=>document.getElementById(id);
 const demoKey='cnm-panel-borrador-v2';
@@ -23,7 +23,7 @@ const publication=bindPublication({
  getContent:()=>draft,
  getSnapshot:()=>sourceSnapshot,
  saveLocal:()=>saveDraft(false),
- onSaved:content=>{original=structuredClone(content);draft=structuredClone(content);sourceSnapshot=JSON.stringify(content);savedDraft=false;undo=null;render();update();$('autosave-status').textContent='Cambios guardados en GitHub; comprobando la publicación.';},
+ onSaved:content=>{original=structuredClone(content);draft=structuredClone(content);sourceSnapshot=JSON.stringify(content);savedDraft=false;undo=null;render();update();$('autosave-status').textContent=globalThis.colegioServer?.enabled?'Cambios guardados en el servidor.':'Cambios guardados en GitHub; comprobando la publicación.';},
  onReady:()=>{autosave?.ready();if(autosave&&draft&&publication.canPublish()&&!changes().length)$('autosave-status').textContent='Guardado automático activo · Sin cambios pendientes.';},
 });
 autosave=createAutosave({

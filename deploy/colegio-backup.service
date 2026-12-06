@@ -1,0 +1,7 @@
+[Unit]
+Description=Respaldo portable del Colegio Nuevo Mundo
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/colegio-respaldar
+Nice=10
+IOSchedulingClass=idle

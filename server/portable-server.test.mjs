@@ -1,0 +1,62 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {createPortableApp} from './portable-server.mjs';
+const key='private-test-key-'.repeat(5),origin='https://colegio.example';
+async function fixture(t){
+ const root=await mkdtemp(path.join(tmpdir(),'colegio-portable-test-'));
+ const app=await createPortableApp({dataRoot:root,origin,editorKey:key});const server=createServer(app.handler);
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(root,{recursive:true,force:true});});
+ const url='http://127.0.0.1:'+server.address().port;
+ const headers={'x-colegio-editor-key':key,origin,'x-colegio-editor':'1'};
+ const publish=async(content,hash)=>fetch(url+'/api/editor/publish',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({content,expectedHash:hash??(await app.active()).hash})});
+ return {app,root,url,headers,publish};
+}
+test('arranca sin base de datos y sirve el sitio en la raíz del dominio',async t=>{
+ const {url,app}=await fixture(t);assert.equal((await app.current()).basePath,'/');
+ const response=await fetch(url+'/');assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');const html=await response.text();assert.match(html,/href="\/conocenos\/"/);assert.doesNotMatch(html,/colegio-nuevo-mundo-preview/);
+});
+test('no permite ver el panel ni escribir sin la autorización privada del proxy',async t=>{
+ const {url}=await fixture(t);for(const name of ['/admin/','/api/editor/runtime.js'])assert.equal((await fetch(url+name)).status,401);
+ assert.equal((await fetch(url+'/api/editor/publish',{method:'POST',body:'{}'})).status,401);
+});
+test('el panel del dedicado detecta el servicio y no recibe secretos',async t=>{
+ const {url,headers}=await fixture(t);const html=await(await fetch(url+'/admin/',{headers})).text();assert.match(html,/api\/editor\/runtime.js/);assert.doesNotMatch(html,new RegExp(key));
+ const script=await(await fetch(url+'/api/editor/runtime.js',{headers})).text();assert.match(script,/enabled:true/);assert.doesNotMatch(script,new RegExp(key));
+});
+test('rechaza peticiones cruzadas y cuerpos que no sean JSON',async t=>{
+ const {url,headers}=await fixture(t);
+ assert.equal((await fetch(url+'/api/editor/publish',{method:'POST',headers:{...headers,origin:'https://otro.example'},body:'{}'})).status,403);
+ assert.equal((await fetch(url+'/api/editor/publish',{method:'POST',headers,body:'{}'})).status,415);
+});
+test('Guardar aplica texto, contacto y Lumi directamente y persiste al reiniciar',async t=>{
+ const {url,app,root,publish}=await fixture(t);const content=await app.current();content.inicio.antetitulo='Cambio directo en el dedicado';content.contacto.direccion='Dirección actualizada en San José';
+ const response=await publish(content);assert.equal(response.status,200);const result=await response.json();
+ assert.match(await(await fetch(url+'/')).text(),/Cambio directo en el dedicado/);
+ assert.match(await(await fetch(url+'/contacto/')).text(),/Dirección actualizada en San José/);
+ assert.match(await(await fetch(url+'/institucional-datos.js')).text(),/Dirección actualizada en San José/);
+ assert.equal((await(await fetch(url+'/contenido/publicacion.json')).json()).contentHash,result.hash);
+ const restarted=await createPortableApp({dataRoot:root,origin,editorKey:key});assert.equal((await restarted.current()).inicio.antetitulo,content.inicio.antetitulo);
+});
+test('un conflicto o contenido inválido conserva la versión anterior completa',async t=>{
+ const {app,publish}=await fixture(t);const content=await app.current();const previous=await app.active();
+ content.inicio.antetitulo='Primera edición';assert.equal((await publish(content,previous.hash)).status,200);
+ content.inicio.antetitulo='Edición obsoleta';assert.equal((await publish(content,previous.hash)).status,409);
+ content.visual.logo='assets/cargas/falta-123456789012.png';assert.equal((await publish(content)).status,400);
+ assert.equal((await app.current()).inicio.antetitulo,'Primera edición');assert.equal((await app.current()).visual.logo.includes('falta'),false);
+});
+test('acepta medios con huella válida, rechaza archivos falsos y permite streaming',async t=>{
+ const {url,headers,app,publish}=await fixture(t);const png=Buffer.from([137,80,78,71,13,10,26,10,1,2,3]);const hash=createHash('sha256').update(png).digest('hex').slice(0,12);const name=`assets/cargas/escudo-${hash}.png`;
+ let response=await fetch(url+'/api/editor/media?path='+name,{method:'POST',headers,body:png});assert.equal(response.status,200);
+ response=await fetch(url+'/api/editor/media?path='+name,{method:'POST',headers,body:Buffer.from('otro archivo')});assert.equal(response.status,400);
+ const content=await app.current();content.visual.logo=name;assert.equal((await publish(content)).status,200);
+ const image=await fetch(url+'/'+name,{headers:{Range:'bytes=0-7'}});assert.equal(image.status,206);assert.equal((await image.arrayBuffer()).byteLength,8);assert.equal(image.headers.get('x-content-type-options'),'nosniff');
+});
+test('no expone código de servidor, instalación, Git ni configuración privada',async t=>{
+ const {url}=await fixture(t);for(const name of ['.git/config','.env','server/portable-server.mjs','deploy/instalar-ubuntu.sh','assets/../server/portable-server.mjs'])assert.equal((await fetch(url+'/'+name)).status,404,name);
+});

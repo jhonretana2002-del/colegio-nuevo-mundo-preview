@@ -1,8 +1,10 @@
 import {createGithubPublisher,checkPublication} from './github-publisher.mjs?v=2';
+import {bindServerPublication} from './server-publisher.mjs';
 const pendingKey='cnm-publicacion-pendiente-v1';
 const $=id=>document.getElementById(id);
 
 export function bindPublication({getContent,getSnapshot,saveLocal,onSaved,onReady=()=>{}}) {
+ if(globalThis.colegioServer?.enabled)return bindServerPublication({getContent,getSnapshot,saveLocal,onSaved,onReady});
  let publisher=null,busy=false,pending=null,timer=null,attempts=0;
  const message=text=>{$('publication-message').textContent=text;};
  const setBusy=value=>{busy=value;$('fields').inert=value;$('categories').inert=value;$('quick-save').disabled=value;$('connect-github').disabled=value;$('disconnect-github').disabled=value;};
