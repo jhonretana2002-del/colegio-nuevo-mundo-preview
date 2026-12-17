@@ -8,10 +8,14 @@ permissions:
   contents: read
 jobs:
   diagnostico:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        python: ['3.8', '3.12']
+        include:
+          - python: '3.8'
+            os: ubuntu-22.04
+          - python: '3.12'
+            os: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
