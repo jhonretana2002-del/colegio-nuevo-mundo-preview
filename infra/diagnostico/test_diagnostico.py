@@ -41,6 +41,10 @@ incomplete
         self.assertIsNone(memory['disponible_bytes'])
         self.assertEqual(memory['swap_libre_bytes'], 0)
 
+    def test_denied_files_are_unknown_rather_than_absent(self):
+        with patch.object(Path, 'is_file', side_effect=PermissionError()):
+            self.assertIsNone(audit.probe('/private/config.yml', 'file'))
+
     def test_html_escapes_server_supplied_strings(self):
         report = {key: {} for key in ['sistema', 'recursos', 'puertos', 'servicios', 'paquetes_instalados',
                                      'docker', 'web', 'plan_para_instalador', 'alcance']}

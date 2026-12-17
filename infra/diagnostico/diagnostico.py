@@ -49,6 +49,14 @@ def text_file(path):
         return ''
 
 
+def probe(path, kind='exists'):
+    """None significa que no se pudo comprobar, no que el archivo esté ausente."""
+    try:
+        return {'exists': Path.exists, 'dir': Path.is_dir, 'file': Path.is_file}[kind](Path(path))
+    except OSError:
+        return None
+
+
 def parse_sockets(text):
     rows = []
     for line in text.splitlines():
@@ -94,14 +102,17 @@ def nginx_inventory():
     candidates = []
     for folder in ['/etc/nginx/sites-enabled', '/etc/nginx/conf.d']:
         path = Path(folder)
-        if path.is_dir():
+        accessible = probe(path, 'dir')
+        if accessible is None:
+            records.append({'directorio': folder, 'legible': False})
+        if accessible:
             try:
                 candidates.extend(path.iterdir())
             except OSError:
                 records.append({'directorio': folder, 'legible': False})
     # No se vuelcan archivos de configuración completos ni cabeceras HTTP.
     for path in sorted(candidates):
-        if not path.is_file() or (path.parent.name == 'conf.d' and path.suffix != '.conf'):
+        if not probe(path, 'file') or (path.parent.name == 'conf.d' and path.suffix != '.conf'):
             continue
         directives = []
         source = text_file(path)
@@ -143,9 +154,12 @@ def collect():
             processes.append(dict(zip(['programa_sin_argumentos', 'cpu_reportada_ps', 'memoria_porcentaje', 'rss_kib'], fields)))
     disks = []
     for path in ['/', '/var/www', '/var/lib/docker', '/var/lib/pterodactyl']:
-        if Path(path).exists():
-            usage = shutil.disk_usage(path)
-            disks.append({'ruta': path, 'total_bytes': usage.total, 'libre_bytes': usage.free})
+        if probe(path):
+            try:
+                usage = shutil.disk_usage(path)
+                disks.append({'ruta': path, 'total_bytes': usage.total, 'libre_bytes': usage.free})
+            except OSError:
+                disks.append({'ruta': path, 'status': 'sin_acceso'})
     sockets = command(['ss', '-H', '-lntup'])
     services_result = command(['systemctl', 'list-units', '--type=service', '--all',
                                '--no-legend', '--no-pager', '--plain'])
@@ -183,7 +197,7 @@ def collect():
             warnings.append(label + ': inventario incompleto (' + result['status'] + ').')
     if memory['disponible_bytes'] is not None and memory['disponible_bytes'] < 768 * 1024**2:
         warnings.append('Menos de 768 MiB disponibles: no alcanza la comprobación mínima del instalador portable existente.')
-    if disks and disks[0]['libre_bytes'] < 5 * 1024**3:
+    if disks and disks[0].get('libre_bytes', 5 * 1024**3) < 5 * 1024**3:
         warnings.append('Menos de 5 GiB libres en la raíz; revisar espacio antes de instalar.')
     return {
         'version_diagnostico': VERSION,
@@ -201,9 +215,9 @@ def collect():
         'paquetes_instalados': packages,
         'docker': {'contenedores': containers, 'consumo_instantaneo': stats, 'limites': limits},
         'web': {'nginx_directivas_permitidas': nginx_inventory(),
-                'ruta_panel_detectada': Path('/var/www/pterodactyl').is_dir(),
-                'configuracion_wings_presente': Path('/etc/pterodactyl/config.yml').is_file(),
-                'rutas_portables_existentes': {path: Path(path).exists() for path in
+                'ruta_panel_detectada': probe('/var/www/pterodactyl', 'dir'),
+                'configuracion_wings_presente': probe('/etc/pterodactyl/config.yml', 'file'),
+                'rutas_portables_existentes': {path: probe(path) for path in
                     ['/opt/colegio-nuevo-mundo', '/var/lib/colegio-nuevo-mundo', '/etc/colegio-nuevo-mundo']},
                 'compatible_so_instalador_actual': distro.get('ID') == 'ubuntu' and distro.get('VERSION_ID') in
                     ['20.04', '22.04', '24.04', '26.04'] and platform.machine() in ['x86_64', 'aarch64']},
