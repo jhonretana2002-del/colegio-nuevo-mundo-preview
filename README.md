@@ -10,7 +10,7 @@ El inicio incluye una portada audiovisual de ancho completo, presentación breve
 
 ## Gestión de contenidos
 
-Para preparar una instalación en un dedicado con Minecraft/Pterodactyl, el diagnóstico de solo lectura está en [`infra/diagnostico/LEEME.md`](infra/diagnostico/LEEME.md). Se ejecuta por SSH y ofrece un informe privado temporal, sin instalar la web ni modificar los servicios.
+Para revisar el dedicado con Minecraft/Pterodactyl, consulta el [asistente de uso fácil](infra/diagnostico/USO_FACIL.md): un comando en PowerShell pregunta los datos de acceso y abre un informe privado en el navegador. El diagnóstico profundo observa CPU, memoria, disco y red, revisa servicios y contenedores y marca datos pendientes, sin instalar la web ni cambiar configuraciones activas. La documentación técnica está en [`infra/diagnostico/LEEME.md`](infra/diagnostico/LEEME.md). Primero se recopila el informe; después se propone la instalación.
 
 **Instalación portable en Ubuntu, junto a Pterodactyl:** consulte `INSTALAR_EN_UBUNTU.md`. Genere el paquete con `node scripts/crear-paquete.mjs`; incluya el archivo `.sha256` al transferirlo. El instalador añade un dominio independiente en Nginx, prepara HTTPS, un servicio sin base de datos y respaldos diarios. En el dedicado el panel guarda directamente, sin claves de GitHub. No modifica MariaDB, Docker, Wings ni los puertos de Minecraft. Debe probarse primero con un subdominio y respaldo del dedicado.
 

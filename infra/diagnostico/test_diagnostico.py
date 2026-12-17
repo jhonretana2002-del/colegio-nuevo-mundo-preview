@@ -2,11 +2,13 @@ import importlib.util
 import json
 from pathlib import Path
 import threading
+import sys
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
+sys.path.insert(0, str(Path(__file__).parent))
 spec = importlib.util.spec_from_file_location('diagnostico', Path(__file__).with_name('diagnostico.py'))
 audit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(audit)
@@ -59,6 +61,7 @@ incomplete
         server.token = 'test-token'
         server.html = b'<p>test report</p>'
         server.json = json.dumps({'test': True}).encode()
+        server.summary = b'# Resumen privado'
         worker = threading.Thread(target=server.serve_forever, daemon=True)
         worker.start()
         base = 'http://127.0.0.1:' + str(server.server_port)
@@ -68,6 +71,9 @@ incomplete
                 self.assertIn("frame-ancestors 'none'", result.headers['Content-Security-Policy'])
             with urlopen(base + '/test-token/informe.json') as result:
                 self.assertTrue(json.load(result)['test'])
+            with urlopen(base + '/test-token/resumen.md') as result:
+                self.assertEqual(result.headers['Content-Type'], 'text/plain; charset=utf-8')
+                self.assertEqual(result.read(), b'# Resumen privado')
             for path in ['/', '/wrong/', '/test-token/../../etc/passwd', '/test-token/.env']:
                 with self.assertRaises(HTTPError) as error:
                     urlopen(base + path)

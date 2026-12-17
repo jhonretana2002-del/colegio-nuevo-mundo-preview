@@ -23,11 +23,12 @@ import tempfile
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
+from profundo import collect_deep, evaluate_report
 
-VERSION = '1.0.0'
+VERSION = '2.0.0'
 
 
-def command(args, timeout=18):
+def command(args, timeout=18, include_stderr=False):
     if not shutil.which(args[0]):
         return {'status': 'no_disponible', 'data': ''}
     try:
@@ -35,9 +36,10 @@ def command(args, timeout=18):
                                 errors='replace', timeout=timeout, check=False)
         if result.returncode:
             return {'status': 'sin_acceso_o_error', 'data': '', 'exit_code': result.returncode}
-        if len(result.stdout) > 2_000_000:
+        output = result.stdout + (result.stderr if include_stderr else '')
+        if len(output) > 2_000_000:
             return {'status': 'salida_demasiado_grande', 'data': ''}
-        return {'status': 'ok', 'data': result.stdout}
+        return {'status': 'ok', 'data': output}
     except (OSError, subprocess.TimeoutExpired):
         return {'status': 'no_se_pudo_consultar', 'data': ''}
 
@@ -137,7 +139,7 @@ def tabular(result, columns):
     return {'status': 'ok', 'items': items}
 
 
-def collect():
+def collect(sample_seconds=30, sample_interval=5):
     distro = {}
     for line in text_file('/etc/os-release').splitlines():
         if '=' in line:
@@ -199,7 +201,7 @@ def collect():
         warnings.append('Menos de 768 MiB disponibles: no alcanza la comprobación mínima del instalador portable existente.')
     if disks and disks[0].get('libre_bytes', 5 * 1024**3) < 5 * 1024**3:
         warnings.append('Menos de 5 GiB libres en la raíz; revisar espacio antes de instalar.')
-    return {
+    report = {
         'version_diagnostico': VERSION,
         'fecha_utc': datetime.datetime.now(datetime.timezone.utc).isoformat(),
         'sistema': {'distribucion': distro, 'kernel': platform.release(),
@@ -240,22 +242,64 @@ def collect():
         'alcance': {'lee_entornos_o_claves': False, 'instala_paquetes': False,
                     'reinicia_servicios': False, 'modifica_firewall': False,
                     'nota': 'No se leen .env, claves SSH, tokens de Wings, variables Docker, bases de datos ni archivos de jugadores.'}}
+    deep = collect_deep(command, text_file, sample_seconds, sample_interval)
+    report['diagnostico_profundo'] = deep
+    report['evaluacion'] = evaluate_report(report)
+    return report
+
+
+def human_bytes(value):
+    return 'No disponible' if value is None else ('%.2f GiB' % (value / 1024**3))
+
+
+def summary_markdown(report):
+    evaluation = report.get('evaluacion', {})
+    sample = report.get('diagnostico_profundo', {}).get('medicion', {})
+    def percent(value):
+        return 'No disponible' if value is None else str(value) + '%'
+    rows = ['# Diagnóstico del dedicado - Colegio Nuevo Mundo', '',
+            'Fecha UTC: ' + report['fecha_utc'], '',
+            '**Solo diagnóstico. No autoriza ni ejecuta la instalación.**', '',
+            '## Mediciones observadas', '',
+            '- RAM total: ' + human_bytes(report.get('recursos', {}).get('memoria', {}).get('total_bytes')),
+            '- RAM disponible mínima: ' + human_bytes(sample.get('memoria_disponible_minima_bytes')),
+            '- CPU media: ' + percent(sample.get('cpu_media_porcentaje')),
+            '- CPU máxima en un núcleo: ' + percent(sample.get('nucleo_maximo_porcentaje')),
+            '- Espera de I/O media: ' + percent(sample.get('cpu_espera_io_media_porcentaje')),
+            '- Duración real: ' + str(sample.get('duracion_real_segundos', 'No disponible')) + ' segundos', '',
+            '## Hallazgos y verificaciones', '']
+    for finding in evaluation.get('hallazgos', []):
+        rows.append('- [' + finding['nivel'].upper() + '] ' + finding['titulo'] + ': ' + finding['detalle'])
+    rows += ['', '## Límites de la revisión', '']
+    rows += ['- ' + item for item in evaluation.get('limitaciones', [])]
+    rows += ['', '## Próximo paso', '', evaluation.get('siguiente_paso', ''), '',
+             'El JSON completo conserva inventario, mediciones y estados de acceso. Compartir solo por un canal privado.', '']
+    return '\n'.join(rows).encode('utf-8')
 
 
 def report_html(report):
     labels = {'sistema': 'Sistema operativo', 'recursos': 'CPU, memoria y almacenamiento',
               'puertos': 'Puertos en escucha', 'servicios': 'Servicios',
               'paquetes_instalados': 'Programas instalados', 'docker': 'Contenedores y recursos',
-              'web': 'Servidor web y Pterodactyl', 'plan_para_instalador': 'Plan para el instalador',
+              'web': 'Servidor web y Pterodactyl', 'diagnostico_profundo': 'Mediciones y comprobaciones profundas',
+              'evaluacion': 'Evaluación y datos pendientes', 'plan_para_instalador': 'Contexto para planificar después',
               'alcance': 'Alcance del diagnóstico'}
     sections = ''.join('<details' + (' open' if key == 'plan_para_instalador' else '') +
                        '><summary>' + label + '</summary><pre>' +
-                       html.escape(json.dumps(report[key], ensure_ascii=False, indent=2)) +
+                       html.escape(json.dumps(report.get(key, {}), ensure_ascii=False, indent=2)) +
                        '</pre></details>' for key, label in labels.items())
+    sample = report.get('diagnostico_profundo', {}).get('medicion', {})
+    metrics = [('Memoria total', human_bytes(report.get('recursos', {}).get('memoria', {}).get('total_bytes'))),
+               ('Memoria disponible mínima', human_bytes(sample.get('memoria_disponible_minima_bytes'))),
+               ('Uso medio del procesador', str(sample['cpu_media_porcentaje']) + '%' if sample.get('cpu_media_porcentaje') is not None else 'No disponible'),
+               ('Tiempo de observación', str(sample.get('duracion_real_segundos', 'No disponible')) + ' s')]
+    cards = '<section class="metrics">' + ''.join('<article><small>' + html.escape(label) + '</small><strong>' + html.escape(value) + '</strong></article>' for label, value in metrics) + '</section>'
+    level_labels = {'alerta': 'ATENCIÓN', 'revision': 'REQUIERE REVISIÓN', 'pendiente': 'POR COMPROBAR', 'informativo': 'DATO OBSERVADO'}
+    findings = ''.join('<article class="finding ' + html.escape(item['nivel'], quote=True) + '"><b>' + html.escape(level_labels.get(item['nivel'], item['nivel']) + ' · ' + item['titulo']) + '</b><p>' + html.escape(item['detalle']) + '</p></article>' for item in report.get('evaluacion', {}).get('hallazgos', []))
     return ('''<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Diagnóstico del dedicado · Nuevo Mundo</title><style>
-body{margin:0;background:#f2f5fa;color:#183456;font:16px/1.65 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:40px 24px}h1{line-height:1.2}header{border-bottom:3px solid #e4b553;padding-bottom:20px}a{color:#18376f;font-weight:650}details{margin:16px 0;background:white;border:1px solid #d6e0ed;border-radius:7px;padding:18px}summary{cursor:pointer;font-weight:650}pre{font-size:13px;overflow:auto;max-height:600px;white-space:pre-wrap;overflow-wrap:anywhere}.note{background:#fff7df;padding:16px;border-radius:6px}small{color:#53657a}</style><main><header><small>INVENTARIO DE SOLO LECTURA</small><h1>Diagnóstico del servidor dedicado.</h1><p>Informe privado para preparar la instalación de la página junto a Minecraft y Pterodactyl.</p><a href="informe.json" download>Descargar informe JSON</a></header><p class="note">Este informe describe una lectura del servidor. La instalación aún requiere revisar dominio, asignaciones de Pterodactyl y carga de Minecraft.</p>''' +
-            '<p>Fecha UTC: ' + html.escape(report['fecha_utc']) + '</p>' + sections + '</main></html>').encode('utf-8')
+body{margin:0;background:#f2f5fa;color:#183456;font:16px/1.65 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:40px 24px}h1{line-height:1.2}header{border-bottom:3px solid #e4b553;padding-bottom:20px}a{color:#18376f;font-weight:650;margin-right:20px}details,.finding{margin:16px 0;background:white;border:1px solid #d6e0ed;border-radius:7px;padding:18px}summary{cursor:pointer;font-weight:650}pre{font-size:13px;overflow:auto;max-height:600px;white-space:pre-wrap;overflow-wrap:anywhere}.note{background:#fff7df;padding:16px;border-radius:6px}small{color:#53657a}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:24px 0}.metrics article{background:#183456;color:white;padding:20px;border-radius:7px}.metrics small{color:#d6e0ed}.metrics strong{display:block;font-size:25px}.finding{border-left:5px solid #64748b}.finding p{margin:6px 0}.alerta{border-left-color:#b42318}.revision{border-left-color:#b7791f}.informativo{border-left-color:#137c80}</style><main><header><small>DIAGNÓSTICO PROFUNDO / LECTURA PASIVA</small><h1>Diagnóstico del servidor dedicado.</h1><p>Informe privado para estudiar después cómo instalar la página junto a Minecraft y Pterodactyl.</p><a href="informe.json" download>Descargar informe JSON</a><a href="resumen.md" download>Descargar resumen</a></header><p class="note">Esta etapa no instala la página ni cambia servicios. Las mediciones describen el período observado; los datos desconocidos permanecen pendientes de comprobación.</p>''' +
+            '<p>Fecha UTC: ' + html.escape(report['fecha_utc']) + '</p>' + cards + '<h2>Qué se encontró</h2><p>No necesitas interpretar todos los detalles: descarga el informe JSON y compártelo por un canal privado para preparar las opciones de instalación.</p>' + findings + '<h2>Detalles para la revisión técnica</h2><p>Abre una categoría solo si quieres consultar su contenido.</p>' + sections + '</main></html>').encode('utf-8')
 
 
 class ReportHandler(BaseHTTPRequestHandler):
@@ -265,6 +309,8 @@ class ReportHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         routes = {'/' + self.server.token + '/': ('text/html; charset=utf-8', self.server.html),
                   '/' + self.server.token + '/informe.json': ('application/json; charset=utf-8', self.server.json)}
+        if hasattr(self.server, 'summary'):
+            routes['/' + self.server.token + '/resumen.md'] = ('text/plain; charset=utf-8', self.server.summary)
         item = routes.get(urlsplit(self.path).path)
         if item is None:
             self.send_error(404)
@@ -287,11 +333,15 @@ def main():
     parser.add_argument('--serve', action='store_true', help='Abrir enlace temporal solo en 127.0.0.1.')
     parser.add_argument('--port', type=int, default=18765)
     parser.add_argument('--ttl', type=int, default=3600, help='Segundos de disponibilidad del enlace (60–14400).')
+    parser.add_argument('--sample-seconds', type=int, default=30, help='Muestreo pasivo de recursos, en segundos (0-900; 0 omite la medición de CPU).')
+    parser.add_argument('--sample-interval', type=int, default=5, help='Intervalo de muestras (1-30 segundos).')
     args = parser.parse_args()
     if platform.system() != 'Linux':
         parser.error('El diagnóstico debe ejecutarse en el dedicado Linux, no en Windows.')
     if not 1024 <= args.port <= 65535 or not 60 <= args.ttl <= 14400:
         parser.error('Puerto o duración fuera de rango.')
+    if not 0 <= args.sample_seconds <= 900 or not 1 <= args.sample_interval <= 30:
+        parser.error('Muestreo fuera de rango: duración 0-900 e intervalo 1-30 segundos.')
     if args.output:
         output = Path(args.output).expanduser().absolute()
         try:
@@ -300,12 +350,14 @@ def main():
             parser.error('No se pudo crear un directorio de salida nuevo: ' + str(error))
     else:
         output = Path(tempfile.mkdtemp(prefix='cnm-diagnostico-'))
-    print('Consultando sistema, puertos, servicios y Docker. No se modifican servicios.', flush=True)
-    report = collect()
+    print('Consultando sistema, puertos, servicios, Docker y almacenamiento. No se modifican servicios.', flush=True)
+    print('La observación pasiva de recursos dura ' + str(args.sample_seconds) + ' segundos, además del inventario.', flush=True)
+    report = collect(args.sample_seconds, args.sample_interval)
     report['alcance']['puerto_temporal_loopback'] = args.port if args.serve else None
     json_bytes = (json.dumps(report, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
     page = report_html(report)
-    for name, content in [('informe.json', json_bytes), ('informe.html', page)]:
+    summary = summary_markdown(report)
+    for name, content in [('informe.json', json_bytes), ('informe.html', page), ('resumen.md', summary)]:
         file = output / name
         with file.open('xb') as handle:
             handle.write(content)
@@ -319,7 +371,7 @@ def main():
         print('No se pudo abrir el puerto local: ' + str(error) + '. Los informes ya están guardados.', file=sys.stderr)
         return 2
     server.token = secrets.token_urlsafe(24)
-    server.html, server.json = page, json_bytes
+    server.html, server.json, server.summary = page, json_bytes, summary
     server.timeout = 0.5
     stopped = [False]
     signal.signal(signal.SIGTERM, lambda *_: stopped.__setitem__(0, True))

@@ -3,6 +3,7 @@
 set -euo pipefail
 umask 077
 ref="${1:-main}"
+if [[ $# -gt 0 ]]; then shift; fi
 if [[ ! "$ref" =~ ^(main|[a-f0-9]{40})$ ]]; then
   echo 'Referencia de descarga inválida.' >&2; exit 1
 fi
@@ -15,9 +16,16 @@ for program in curl python3; do
     exit 1
   fi
 done
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' || {
+  echo 'Se necesita Python 3.8 o superior. No se instalará ni actualizará automáticamente.' >&2
+  exit 1
+}
 work_dir="$(mktemp -d /tmp/cnm-audit-code.XXXXXXXX)"
-trap 'rm -f -- "$work_dir/diagnostico.py"; rmdir -- "$work_dir"' EXIT
-curl --fail --silent --show-error --location --connect-timeout 10 --max-time 60 \
-  "https://raw.githubusercontent.com/jhonretana2002-del/colegio-nuevo-mundo-preview/$ref/infra/diagnostico/diagnostico.py" \
-  --output "$work_dir/diagnostico.py"
-python3 "$work_dir/diagnostico.py" --serve --port 18765 --ttl 3600
+trap 'rm -f -- "$work_dir/diagnostico.py" "$work_dir/profundo.py"; rmdir -- "$work_dir"' EXIT
+for script in diagnostico.py profundo.py; do
+  curl --fail --silent --show-error --location --connect-timeout 10 --max-time 60 \
+    "https://raw.githubusercontent.com/jhonretana2002-del/colegio-nuevo-mundo-preview/$ref/infra/diagnostico/$script" \
+    --output "$work_dir/$script"
+done
+# Evitar __pycache__ en el directorio temporal para poder limpiarlo al salir.
+python3 -B "$work_dir/diagnostico.py" --serve --port 18765 --ttl 3600 "$@"
