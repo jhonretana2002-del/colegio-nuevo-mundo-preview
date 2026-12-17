@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""Inventario de solo lectura para planificar la web junto a Pterodactyl.
+
+Solo escribe los informes en su directorio de salida y, con --serve, escucha
+temporalmente en loopback. No lee .env, claves, contraseñas ni entornos Docker.
+Python 3.8+; biblioteca estándar; no instala dependencias.
+"""
+import argparse
+import datetime
+import html
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import secrets
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
+
+VERSION = '1.0.0'
+
+
+def command(args, timeout=18):
+    if not shutil.which(args[0]):
+        return {'status': 'no_disponible', 'data': ''}
+    try:
+        result = subprocess.run(args, capture_output=True, text=True,
+                                errors='replace', timeout=timeout, check=False)
+        if result.returncode:
+            return {'status': 'sin_acceso_o_error', 'data': '', 'exit_code': result.returncode}
+        if len(result.stdout) > 2_000_000:
+            return {'status': 'salida_demasiado_grande', 'data': ''}
+        return {'status': 'ok', 'data': result.stdout}
+    except (OSError, subprocess.TimeoutExpired):
+        return {'status': 'no_se_pudo_consultar', 'data': ''}
+
+
+def text_file(path):
+    try:
+        return Path(path).read_text(errors='replace')
+    except OSError:
+        return ''
+
+
+def parse_sockets(text):
+    rows = []
+    for line in text.splitlines():
+        fields = line.split()
+        if len(fields) < 6:
+            continue
+        local = fields[4]
+        address, _, port = local.rpartition(':')
+        if not port.isdigit():
+            continue
+        rows.append({'protocolo': fields[0], 'direccion': address.strip('[]'),
+                     'puerto': int(port),
+                     'procesos': sorted(set(re.findall(r'\(\("([^\"]+)"', line)))})
+    return rows
+
+
+def parse_memory(text):
+    values = {}
+    for line in text.splitlines():
+        match = re.match(r'^(\w+):\s+(\d+)', line)
+        if match:
+            values[match[1]] = int(match[2]) * 1024
+    return {'total_bytes': values.get('MemTotal'),
+            'disponible_bytes': values.get('MemAvailable'),
+            'swap_total_bytes': values.get('SwapTotal'),
+            'swap_libre_bytes': values.get('SwapFree')}
+
+
+def sanitized_proxy(value):
+    """Conservar destino de red, descartando usuario, contraseña, ruta y query."""
+    try:
+        parsed = urlsplit(value)
+        if not parsed.hostname or '$' in parsed.hostname:
+            return '[destino variable o socket; revisar manualmente]'
+        host = '[' + parsed.hostname + ']' if ':' in parsed.hostname else parsed.hostname
+        return parsed.scheme + '://' + host + (':' + str(parsed.port) if parsed.port else '')
+    except ValueError:
+        return '[destino no interpretable]'
+
+
+def nginx_inventory():
+    records = []
+    candidates = []
+    for folder in ['/etc/nginx/sites-enabled', '/etc/nginx/conf.d']:
+        path = Path(folder)
+        if path.is_dir():
+            try:
+                candidates.extend(path.iterdir())
+            except OSError:
+                records.append({'directorio': folder, 'legible': False})
+    # No se vuelcan archivos de configuración completos ni cabeceras HTTP.
+    for path in sorted(candidates):
+        if not path.is_file() or (path.parent.name == 'conf.d' and path.suffix != '.conf'):
+            continue
+        directives = []
+        source = text_file(path)
+        for line in source.splitlines():
+            match = re.match(r'^\s*(listen|server_name|root|proxy_pass)\s+([^;#]+);', line)
+            if match:
+                key, value = match.groups()
+                directives.append({'directiva': key, 'valor': sanitized_proxy(value.strip())
+                                   if key == 'proxy_pass' else value.strip()})
+        records.append({'archivo': str(path), 'legible': bool(source), 'directivas': directives})
+    return records
+
+
+def tabular(result, columns):
+    if result['status'] != 'ok':
+        return {'status': result['status'], 'items': []}
+    items = []
+    for line in result['data'].splitlines():
+        fields = line.split('\t')
+        if len(fields) == len(columns):
+            items.append(dict(zip(columns, fields)))
+    return {'status': 'ok', 'items': items}
+
+
+def collect():
+    distro = {}
+    for line in text_file('/etc/os-release').splitlines():
+        if '=' in line:
+            key, value = line.split('=', 1)
+            if key in ['ID', 'ID_LIKE', 'VERSION_ID', 'PRETTY_NAME']:
+                distro[key] = value.strip('"')
+    memory = parse_memory(text_file('/proc/meminfo'))
+    cpu_match = re.search(r'^(?:model name|Hardware)\s*:\s*(.+)$', text_file('/proc/cpuinfo'), re.MULTILINE)
+    processes_result = command(['ps', '-eo', 'comm=,pcpu=,pmem=,rss=', '--sort=-rss'])
+    processes = []
+    for line in processes_result['data'].splitlines()[:30]:
+        fields = line.rsplit(None, 3)
+        if len(fields) == 4:
+            processes.append(dict(zip(['programa_sin_argumentos', 'cpu_reportada_ps', 'memoria_porcentaje', 'rss_kib'], fields)))
+    disks = []
+    for path in ['/', '/var/www', '/var/lib/docker', '/var/lib/pterodactyl']:
+        if Path(path).exists():
+            usage = shutil.disk_usage(path)
+            disks.append({'ruta': path, 'total_bytes': usage.total, 'libre_bytes': usage.free})
+    sockets = command(['ss', '-H', '-lntup'])
+    services_result = command(['systemctl', 'list-units', '--type=service', '--all',
+                               '--no-legend', '--no-pager', '--plain'])
+    services = []
+    for line in services_result['data'].splitlines():
+        parts = line.lstrip('● ').split()
+        if len(parts) >= 4 and parts[0].endswith('.service'):
+            services.append(dict(zip(['unidad', 'carga', 'estado', 'subestado'], parts[:4])))
+    packages = {'status': 'no_disponible', 'items': []}
+    for program, args in [
+        ('dpkg-query', ['dpkg-query', '-W', '-f=${binary:Package}\t${Version}\n']),
+        ('rpm', ['rpm', '-qa', '--qf', '%{NAME}\t%{VERSION}-%{RELEASE}\n'])]:
+        if shutil.which(program):
+            packages = tabular(command(args), ['paquete', 'version'])
+            break
+    containers = tabular(command(['docker', 'ps', '-a', '--format',
+                                  '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}']),
+                         ['id', 'nombre', 'imagen', 'estado', 'puertos'])
+    stats = tabular(command(['docker', 'stats', '--no-stream', '--format',
+                             '{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.PIDs}}'], 25),
+                    ['nombre', 'cpu', 'memoria', 'porcentaje_memoria', 'procesos'])
+    limits = {'status': 'no_aplica', 'items': []}
+    ids = [item['id'] for item in containers['items']]
+    if ids:
+        limits = tabular(command(['docker', 'inspect', '--format',
+                                  '{{.Name}}\t{{.HostConfig.Memory}}\t{{.HostConfig.NanoCpus}}\t{{.HostConfig.CpuQuota}}\t{{.HostConfig.CpuPeriod}}'] + ids),
+                          ['nombre', 'limite_memoria_bytes', 'nano_cpus', 'cuota_cpu', 'periodo_cpu'])
+    active = {item['unidad'] for item in services if item['estado'] == 'active'}
+    protected = sorted(name for name in active if re.search(r'nginx|apache|caddy|docker|containerd|wings|ptero|colegio|mysql|mariadb|redis', name))
+    warnings = []
+    if os.geteuid() != 0:
+        warnings.append('Ejecución sin root: algunos servicios, procesos y contenedores pueden quedar sin identificar.')
+    for label, result in [('Puertos', sockets), ('Servicios', services_result), ('Contenedores', containers)]:
+        if result['status'] != 'ok':
+            warnings.append(label + ': inventario incompleto (' + result['status'] + ').')
+    if memory['disponible_bytes'] is not None and memory['disponible_bytes'] < 768 * 1024**2:
+        warnings.append('Menos de 768 MiB disponibles: no alcanza la comprobación mínima del instalador portable existente.')
+    if disks and disks[0]['libre_bytes'] < 5 * 1024**3:
+        warnings.append('Menos de 5 GiB libres en la raíz; revisar espacio antes de instalar.')
+    return {
+        'version_diagnostico': VERSION,
+        'fecha_utc': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        'sistema': {'distribucion': distro, 'kernel': platform.release(),
+                    'arquitectura': platform.machine(), 'cpu_logicas': os.cpu_count(),
+                    'modelo_cpu': cpu_match.group(1).strip() if cpu_match else None,
+                    'carga_1_5_15_min': list(os.getloadavg()),
+                    'virtualizacion': command(['systemd-detect-virt'])['data'].strip(),
+                    'privilegios_root': os.geteuid() == 0},
+        'recursos': {'memoria': memory, 'discos': disks,
+                     'procesos_mayor_memoria': {'status': processes_result['status'], 'items': processes}},
+        'puertos': {'status': sockets['status'], 'items': parse_sockets(sockets['data'])},
+        'servicios': {'status': services_result['status'], 'items': services},
+        'paquetes_instalados': packages,
+        'docker': {'contenedores': containers, 'consumo_instantaneo': stats, 'limites': limits},
+        'web': {'nginx_directivas_permitidas': nginx_inventory(),
+                'ruta_panel_detectada': Path('/var/www/pterodactyl').is_dir(),
+                'configuracion_wings_presente': Path('/etc/pterodactyl/config.yml').is_file(),
+                'rutas_portables_existentes': {path: Path(path).exists() for path in
+                    ['/opt/colegio-nuevo-mundo', '/var/lib/colegio-nuevo-mundo', '/etc/colegio-nuevo-mundo']},
+                'compatible_so_instalador_actual': distro.get('ID') == 'ubuntu' and distro.get('VERSION_ID') in
+                    ['20.04', '22.04', '24.04', '26.04'] and platform.machine() in ['x86_64', 'aarch64']},
+        'plan_para_instalador': {
+            'listo_para_instalacion_automatica': False,
+            'servicios_existentes_a_preservar': protected,
+            'instalador_base': 'deploy/instalar-ubuntu.sh',
+            'rango_loopback_del_instalador': [14874, 14900],
+            'limites_del_servicio_portable': {'memoria_bytes': 512 * 1024**2, 'cpu_nucleos': 0.5},
+            'advertencias': warnings,
+            'revisiones_necesarias': [
+                'Confirmar dominio, sitio estático frente a backend y ubicación del proyecto privado.',
+                'Confirmar puertos reservados en las asignaciones de Pterodactyl: ss solo muestra los que escuchan ahora.',
+                'Comprobar carga con Minecraft activo en horario de uso; esta lectura no mide TPS ni picos históricos.',
+                'Revisar virtual hosts y recursos antes de elegir un proxy, puerto interno y límites de CPU/RAM.',
+                'Preparar copia de configuración, validación y reversión antes de modificar el proxy existente.'],
+            'opciones': ['Mantener la web estática fuera del dedicado.',
+                         'Servir archivos estáticos en un virtual host independiente del servidor web existente.',
+                         'Si necesita backend: servicio separado con límites de recursos, proxy existente y puerto loopback confirmado.']},
+        'alcance': {'lee_entornos_o_claves': False, 'instala_paquetes': False,
+                    'reinicia_servicios': False, 'modifica_firewall': False,
+                    'nota': 'No se leen .env, claves SSH, tokens de Wings, variables Docker, bases de datos ni archivos de jugadores.'}}
+
+
+def report_html(report):
+    labels = {'sistema': 'Sistema operativo', 'recursos': 'CPU, memoria y almacenamiento',
+              'puertos': 'Puertos en escucha', 'servicios': 'Servicios',
+              'paquetes_instalados': 'Programas instalados', 'docker': 'Contenedores y recursos',
+              'web': 'Servidor web y Pterodactyl', 'plan_para_instalador': 'Plan para el instalador',
+              'alcance': 'Alcance del diagnóstico'}
+    sections = ''.join('<details' + (' open' if key == 'plan_para_instalador' else '') +
+                       '><summary>' + label + '</summary><pre>' +
+                       html.escape(json.dumps(report[key], ensure_ascii=False, indent=2)) +
+                       '</pre></details>' for key, label in labels.items())
+    return ('''<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnóstico del dedicado · Nuevo Mundo</title><style>
+body{margin:0;background:#f2f5fa;color:#183456;font:16px/1.65 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:40px 24px}h1{line-height:1.2}header{border-bottom:3px solid #e4b553;padding-bottom:20px}a{color:#18376f;font-weight:650}details{margin:16px 0;background:white;border:1px solid #d6e0ed;border-radius:7px;padding:18px}summary{cursor:pointer;font-weight:650}pre{font-size:13px;overflow:auto;max-height:600px;white-space:pre-wrap;overflow-wrap:anywhere}.note{background:#fff7df;padding:16px;border-radius:6px}small{color:#53657a}</style><main><header><small>INVENTARIO DE SOLO LECTURA</small><h1>Diagnóstico del servidor dedicado.</h1><p>Informe privado para preparar la instalación de la página junto a Minecraft y Pterodactyl.</p><a href="informe.json" download>Descargar informe JSON</a></header><p class="note">Este informe describe una lectura del servidor. La instalación aún requiere revisar dominio, asignaciones de Pterodactyl y carga de Minecraft.</p>''' +
+            '<p>Fecha UTC: ' + html.escape(report['fecha_utc']) + '</p>' + sections + '</main></html>').encode('utf-8')
+
+
+class ReportHandler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass  # No registrar la URL con el token.
+
+    def do_GET(self):
+        routes = {'/' + self.server.token + '/': ('text/html; charset=utf-8', self.server.html),
+                  '/' + self.server.token + '/informe.json': ('application/json; charset=utf-8', self.server.json)}
+        item = routes.get(urlsplit(self.path).path)
+        if item is None:
+            self.send_error(404)
+            return
+        mime, content = item
+        self.send_response(200)
+        self.send_header('Content-Type', mime)
+        self.send_header('Content-Length', str(len(content)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+        self.end_headers()
+        self.wfile.write(content)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', help='Directorio nuevo para el informe; no se sobrescriben informes anteriores.')
+    parser.add_argument('--serve', action='store_true', help='Abrir enlace temporal solo en 127.0.0.1.')
+    parser.add_argument('--port', type=int, default=18765)
+    parser.add_argument('--ttl', type=int, default=3600, help='Segundos de disponibilidad del enlace (60–14400).')
+    args = parser.parse_args()
+    if platform.system() != 'Linux':
+        parser.error('El diagnóstico debe ejecutarse en el dedicado Linux, no en Windows.')
+    if not 1024 <= args.port <= 65535 or not 60 <= args.ttl <= 14400:
+        parser.error('Puerto o duración fuera de rango.')
+    if args.output:
+        output = Path(args.output).expanduser().absolute()
+        try:
+            output.mkdir(mode=0o700, parents=True, exist_ok=False)
+        except OSError as error:
+            parser.error('No se pudo crear un directorio de salida nuevo: ' + str(error))
+    else:
+        output = Path(tempfile.mkdtemp(prefix='cnm-diagnostico-'))
+    print('Consultando sistema, puertos, servicios y Docker. No se modifican servicios.', flush=True)
+    report = collect()
+    report['alcance']['puerto_temporal_loopback'] = args.port if args.serve else None
+    json_bytes = (json.dumps(report, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
+    page = report_html(report)
+    for name, content in [('informe.json', json_bytes), ('informe.html', page)]:
+        file = output / name
+        with file.open('xb') as handle:
+            handle.write(content)
+        file.chmod(0o600)
+    print('Informes guardados en: ' + str(output), flush=True)
+    if not args.serve:
+        return 0
+    try:
+        server = ThreadingHTTPServer(('127.0.0.1', args.port), ReportHandler)
+    except OSError as error:
+        print('No se pudo abrir el puerto local: ' + str(error) + '. Los informes ya están guardados.', file=sys.stderr)
+        return 2
+    server.token = secrets.token_urlsafe(24)
+    server.html, server.json = page, json_bytes
+    server.timeout = 0.5
+    stopped = [False]
+    signal.signal(signal.SIGTERM, lambda *_: stopped.__setitem__(0, True))
+    link = 'http://127.0.0.1:' + str(args.port) + '/' + server.token + '/'
+    print('\nENLACE PRIVADO: ' + link, flush=True)
+    print('Ábralo en el equipo que inició SSH con -L. Mantenga esta terminal abierta.', flush=True)
+    print('Caduca en ' + str(args.ttl // 60) + ' minutos. Ctrl+C cierra el enlace; los informes quedan en el dedicado.', flush=True)
+    deadline = time.monotonic() + args.ttl
+    try:
+        while not stopped[0] and time.monotonic() < deadline:
+            server.handle_request()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

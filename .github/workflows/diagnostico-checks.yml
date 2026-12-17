@@ -1,0 +1,25 @@
+name: Verificar diagnóstico del dedicado
+on:
+  push:
+    paths: ['infra/diagnostico/**', '.github/workflows/diagnostico-checks.yml']
+  pull_request:
+    paths: ['infra/diagnostico/**', '.github/workflows/diagnostico-checks.yml']
+permissions:
+  contents: read
+jobs:
+  diagnostico:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ['3.8', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Validar código y acceso privado al informe
+        run: |
+          bash -n infra/diagnostico/bootstrap.sh
+          python -m unittest discover -s infra/diagnostico -p 'test_*.py' -v
+      - name: Ejecutar diagnóstico en Linux sin modificar servicios
+        run: python infra/diagnostico/diagnostico.py --output "$RUNNER_TEMP/cnm-diagnostico"
