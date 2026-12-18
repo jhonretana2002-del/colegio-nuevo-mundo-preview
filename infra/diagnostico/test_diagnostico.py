@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import threading
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -15,6 +16,22 @@ spec.loader.exec_module(audit)
 
 
 class DiagnosticTests(unittest.TestCase):
+    def test_termius_mode_saves_reports_without_opening_http(self):
+        report = {key: {} for key in ['sistema', 'recursos', 'puertos', 'servicios', 'paquetes_instalados',
+                                     'docker', 'web', 'plan_para_instalador', 'alcance']}
+        report['fecha_utc'] = '2026-12-17'
+        with tempfile.TemporaryDirectory() as folder:
+            destination = str(Path(folder) / 'informe')
+            argv = ['diagnostico.py', '--serve', '--no-serve', '--output', destination]
+            with patch.object(sys, 'argv', argv), patch.object(audit.platform, 'system', return_value='Linux'), \
+                    patch.object(audit, 'collect', return_value=report), \
+                    patch.object(audit, 'ThreadingHTTPServer') as server, patch('builtins.print'):
+                self.assertEqual(audit.main(), 0)
+            server.assert_not_called()
+            for filename in ['informe.html', 'informe.json', 'resumen.md']:
+                self.assertTrue((Path(destination) / filename).is_file())
+            self.assertIsNone(json.loads((Path(destination) / 'informe.json').read_text())['alcance']['puerto_temporal_loopback'])
+
     def test_ipv4_ipv6_udp_and_program_names(self):
         rows = audit.parse_sockets('''tcp LISTEN 0 511 0.0.0.0:443 0.0.0.0:* users:(("nginx",pid=123,fd=5))
 tcp LISTEN 0 128 [::]:25565 [::]:* users:(("java",pid=77,fd=1))

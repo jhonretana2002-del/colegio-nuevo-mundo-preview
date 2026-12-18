@@ -1,5 +1,7 @@
 # Diagnóstico del dedicado para instalar la web
 
+**Si usas Termius y clave privada:** consulta [`USO_TERMIUS.md`](USO_TERMIUS.md). Ejecutas un comando en tu conexión habitual y descargas el HTML/JSON por SFTP, sin PowerShell ni túnel. `--no-serve` guarda los informes y termina sin abrir el puerto temporal.
+
 **Uso sencillo desde Windows:** abre [`USO_FACIL.md`](USO_FACIL.md). Un comando inicia un asistente que pregunta dirección, usuario y puerto, utiliza SSH y abre el informe en el navegador. No es necesario escribir los comandos de las secciones técnicas siguientes.
 
 Este diagnóstico inventaría el servidor Linux para revisar y ajustar el instalador portable existente en `deploy/instalar-ubuntu.sh`. No instala paquetes, reinicia servicios, modifica el firewall ni cambia Minecraft, Wings o Pterodactyl. Escribe los informes en un directorio privado y, al usar `--serve`, abre temporalmente un puerto de loopback para consultarlos.

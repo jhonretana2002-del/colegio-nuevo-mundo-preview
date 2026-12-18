@@ -1,6 +1,8 @@
 # Revisar tu dedicado con un comando
 
-Este asistente está pensado para Windows. No necesitas instalar programas de diagnóstico ni conocer comandos de Linux. Solo necesitas los datos con los que normalmente accedes a tu servidor.
+Si utilizas **Termius**, sigue la [guía de Termius](USO_TERMIUS.md): utiliza la conexión y la clave SSH que ya tienes guardadas.
+
+El asistente de esta página está pensado para Windows. No necesitas instalar programas de diagnóstico ni conocer comandos de Linux. Solo necesitas los datos con los que normalmente accedes a tu servidor.
 
 ## 1. Abre PowerShell
 

@@ -331,6 +331,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', help='Directorio nuevo para el informe; no se sobrescriben informes anteriores.')
     parser.add_argument('--serve', action='store_true', help='Abrir enlace temporal solo en 127.0.0.1.')
+    parser.add_argument('--no-serve', dest='serve', action='store_false', default=False,
+                        help='Guardar los informes y terminar, sin abrir puerto temporal (Termius/SFTP).')
     parser.add_argument('--port', type=int, default=18765)
     parser.add_argument('--ttl', type=int, default=3600, help='Segundos de disponibilidad del enlace (60–14400).')
     parser.add_argument('--sample-seconds', type=int, default=30, help='Muestreo pasivo de recursos, en segundos (0-900; 0 omite la medición de CPU).')
@@ -364,6 +366,7 @@ def main():
         file.chmod(0o600)
     print('Informes guardados en: ' + str(output), flush=True)
     if not args.serve:
+        print('Descarga informe.html para verlo en tu navegador e informe.json para compartir el diagnóstico.', flush=True)
         return 0
     try:
         server = ThreadingHTTPServer(('127.0.0.1', args.port), ReportHandler)

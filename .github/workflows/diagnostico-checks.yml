@@ -27,8 +27,8 @@ jobs:
           python -m unittest discover -s infra/diagnostico -p 'test_*.py' -v
       - name: Ejecutar diagnóstico en Linux sin modificar servicios
         run: |
-          python infra/diagnostico/diagnostico.py --sample-seconds 2 --sample-interval 1 --output "$RUNNER_TEMP/cnm-diagnostico"
-          python -c 'import json,os,pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"cnm-diagnostico"; r=json.loads((p/"informe.json").read_text()); assert r["diagnostico_profundo"]["medicion"]["cpu_media_porcentaje"] is not None; assert not r["evaluacion"]["autoriza_instalacion"]; assert (p/"resumen.md").is_file(); assert (p/"informe.json").stat().st_mode & 0o077 == 0'
+          python infra/diagnostico/diagnostico.py --serve --no-serve --sample-seconds 2 --sample-interval 1 --output "$RUNNER_TEMP/cnm-diagnostico"
+          python -c 'import json,os,pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"cnm-diagnostico"; r=json.loads((p/"informe.json").read_text()); assert r["diagnostico_profundo"]["medicion"]["cpu_media_porcentaje"] is not None; assert not r["evaluacion"]["autoriza_instalacion"]; assert r["alcance"]["puerto_temporal_loopback"] is None; assert (p/"resumen.md").is_file(); assert (p/"informe.json").stat().st_mode & 0o077 == 0'
   asistente-windows:
     runs-on: windows-latest
     steps:
