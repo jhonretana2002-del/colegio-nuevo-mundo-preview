@@ -390,7 +390,22 @@ def evaluate_report(report):
         finding('revision', 'servicios_fallidos', 'Hay servicios en estado fallido', 'Revisar su importancia antes de añadir cambios: ' + ', '.join(failed[:10]))
     if not report.get('sistema', {}).get('privilegios_root'):
         finding('pendiente', 'permisos', 'Lectura sin privilegios de administrador', 'Servicios, sockets, validación de Nginx y registros pueden estar incompletos aunque algún comando termine correctamente.')
-    finding('pendiente', 'asignaciones_pterodactyl', 'Reservas de Pterodactyl pendientes', 'Los sockets y contenedores no incluyen todas las asignaciones de servidores apagados; se contrastan después, sin leer tokens o la base de datos.')
+    network = report.get('red_y_reservas', {})
+    reservations = network.get('pterodactyl_asignaciones', {})
+    if reservations.get('status') == 'ok':
+        finding('informativo', 'asignaciones_leidas', 'Reservas del panel consultadas',
+                'Se leyeron %s asignaciones de todos los nodos de la base compatible identificada. Se consideran reservadas también las que no tienen servidor asignado. Confirmar que corresponde al panel de este host.' % reservations.get('total', 0))
+    else:
+        finding('pendiente', 'asignaciones_pterodactyl', 'Reservas de Pterodactyl pendientes',
+                'Los sockets no incluyen todas las reservas. La consulta local opcional no se solicitó o no pudo completarse; no se buscan credenciales ni se interpreta el resultado como una lista vacía.')
+    if network and network.get('ufw', {}).get('status') != 'ok':
+        finding('pendiente', 'ufw_incompleto', 'Reglas de UFW sin confirmar', 'La lectura de las reglas no se completó; no se cambia el firewall ni se deduce acceso externo.')
+    domain = network.get('dominio', {})
+    if domain.get('nombre') and domain.get('status') != 'ok':
+        finding('pendiente', 'dominio_dns', 'Resolución del dominio por confirmar', 'La lectura no confirmó direcciones para ' + domain['nombre'] + '. No se cambió el DNS.')
+    db = report.get('base_de_datos', {})
+    if db.get('consulta_local_solicitada') and db.get('status') != 'ok':
+        finding('pendiente', 'metadatos_bd', 'Metadatos de MariaDB sin confirmar', 'El inventario no completó la consulta local sin contraseña. No se presupone que falte el servidor ni se intenta obtener acceso adicional.')
     finding('pendiente', 'hora_pico', 'Comportamiento en hora pico pendiente', 'Identificar cuándo se tomó la muestra y contrastar una hora de máxima actividad. No se ha medido TPS/MSPT.')
     finding('pendiente', 'restauracion', 'Respaldos y restauración pendientes', 'Verificar copias de configuración, contenido y recuperación antes de diseñar la instalación.')
     counts = {level: sum(row['nivel'] == level for row in findings) for level in ('alerta', 'revision', 'pendiente', 'informativo')}

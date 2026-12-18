@@ -66,7 +66,26 @@ La evaluación distingue alertas observadas, puntos de revisión, datos pendient
 
 El inventario suele ser más completo con un administrador que pueda leer servicios, sockets y Docker. Ejecutar sin esos permisos produce un informe parcial expresamente marcado; no autoriza a añadir al usuario al grupo Docker ni a cambiar permisos del servidor.
 
-No se consultan `.env`, variables de entorno de los contenedores, claves SSH, tokens de Wings, archivos de jugadores ni contenido de bases de datos. El informe incluye topología técnica, dominios, rutas y versiones; su transporte permanece privado por SSH y no se sube automáticamente a ningún servicio.
+No se consultan `.env`, variables de entorno de los contenedores, claves SSH, tokens de Wings, archivos de jugadores ni tablas de contenido de la aplicación. Las versiones anteriores no consultaban la base de datos; en la versión 2.2 solo el modo ampliado o las opciones explícitas permiten leer metadatos y asignaciones. El informe incluye topología técnica, dominios, rutas y versiones; no se sube automáticamente a ningún servicio.
+
+## Red y base de datos (versión 2.2)
+
+Las reglas UFW se consultan con `ufw status verbose`, en inglés, y se guardan sin comentarios. Se conservan orden, origen, destino, dirección, acción y familia; no se expande ni se interpreta automáticamente cada perfil o regla compleja como una autorización efectiva. No se modifican UFW, iptables, nftables o Docker.
+
+Opciones nuevas:
+
+- `--pterodactyl-allocations`: consulta asignaciones mediante el cliente `mariadb`, por socket local y sin contraseña. Identifica una única base con estructura compatible de `allocations`, `nodes` y `servers` por metadatos de columnas, sin leer sus archivos de configuración. Solo exporta ID, nodo, IP, puerto y si está asignada, nunca notas, nombres de usuarios o claves. Incluye todos los nodos para excluir puertos de forma conservadora; requiere confirmar que se trata del panel del host. Más de 20000 filas, formatos inesperados o bases ambiguas se consideran incompletos.
+- `--database-metadata`: consulta exclusivamente una lista permitida de variables y estados de MariaDB. Incluye versión, puerto/socket, bind, codificación, cifrado obligatorio si se informa, motor predeterminado, tamaño de buffer, límites y contadores de conexiones. No verifica credenciales futuras de la web ni garantiza capacidad bajo otra carga.
+- `--extended`: activa las dos opciones anteriores. El usuario acepta estas lecturas concretas al incluir la opción; no autoriza escrituras.
+- `--domain colegionuevomundo.com`: resuelve el dominio con `getent ahosts` y registra coincidencias exactas de `server_name` en los sitios inventariados. No demuestra propiedad, acceso HTTPS, todos los registros AAAA ni la coincidencia con una IP pública detrás de proxy/NAT.
+
+La cuenta SQL utilizada es root local únicamente si MariaDB ya permite acceso por socket sin contraseña. Se utiliza `--no-defaults`, `--skip-password` y un entorno limpio, sin `MYSQL_PWD` ni otras opciones heredadas. No se buscan `.my.cnf`, `.env` ni tokens para resolver un acceso denegado. Cada consulta se envuelve en `START TRANSACTION READ ONLY` y `ROLLBACK`; el código no contiene órdenes para escribir datos, crear usuarios o modificar permisos. Una cuenta root conserva sus privilegios generales: la protección del flujo consiste en estas consultas fijas de solo lectura, no en crear una nueva cuenta limitada.
+
+`red_y_reservas` distingue sockets, reglas UFW y reservas. `candidatos_loopback_14874_14900` es `null` si falta el inventario de sockets o la consulta completa de reservas. Los candidatos no prueban ausencia de futuras asignaciones o de sockets vinculados sin escucha; se repite la comprobación antes del despliegue.
+
+`base_de_datos` conserva los datos para planificar una conexión futura separada de Pterodactyl. El servidor portable actual no requiere SQL para editar contenido. No se propone reutilizar su base ni abrir el puerto de MariaDB hacia internet como requisito de la web.
+
+Referencias: [asignaciones de Pterodactyl](https://docs.pterodactyl.io/v1/api/application-nodes-allocations/get-list-allocations), [campos del modelo Allocation](https://github.com/pterodactyl/panel/blob/1.0-develop/app/Models/Allocation.php), [consultas de estado de UFW](https://manpages.debian.org/bookworm/ufw/ufw.8.en.html), [cliente MariaDB](https://mariadb.com/docs/server/clients-and-utilities/mariadb-client/mariadb-command-line-client).
 
 ## Qué no decide por sí solo
 

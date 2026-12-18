@@ -21,8 +21,8 @@ python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' || {
   exit 1
 }
 work_dir="$(mktemp -d /tmp/cnm-audit-code.XXXXXXXX)"
-trap 'rm -f -- "$work_dir/diagnostico.py" "$work_dir/profundo.py"; rmdir -- "$work_dir"' EXIT
-for script in diagnostico.py profundo.py; do
+trap 'rm -f -- "$work_dir/diagnostico.py" "$work_dir/profundo.py" "$work_dir/red.py"; rmdir -- "$work_dir"' EXIT
+for script in diagnostico.py profundo.py red.py; do
   curl --fail --silent --show-error --location --connect-timeout 10 --max-time 60 \
     "https://raw.githubusercontent.com/jhonretana2002-del/colegio-nuevo-mundo-preview/$ref/infra/diagnostico/$script" \
     --output "$work_dir/$script"

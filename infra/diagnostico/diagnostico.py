@@ -24,16 +24,19 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 from profundo import collect_deep, evaluate_report
+from red import collect_network, database_inventory
 
-VERSION = '2.0.0'
+VERSION = '2.2.0'
 
 
-def command(args, timeout=18, include_stderr=False):
-    if not shutil.which(args[0]):
+def command(args, timeout=18, include_stderr=False, clean_env=False):
+    executable = shutil.which(args[0])
+    if not executable:
         return {'status': 'no_disponible', 'data': ''}
     try:
-        result = subprocess.run(args, capture_output=True, text=True,
-                                errors='replace', timeout=timeout, check=False)
+        result = subprocess.run([executable] + args[1:], capture_output=True, text=True,
+                                errors='replace', timeout=timeout, check=False,
+                                env={'PATH': os.defpath, 'LC_ALL': 'C'} if clean_env else None)
         if result.returncode:
             return {'status': 'sin_acceso_o_error', 'data': '', 'exit_code': result.returncode}
         output = result.stdout + (result.stderr if include_stderr else '')
@@ -139,7 +142,7 @@ def tabular(result, columns):
     return {'status': 'ok', 'items': items}
 
 
-def collect(sample_seconds=30, sample_interval=5):
+def collect(sample_seconds=30, sample_interval=5, read_allocations=False, domain=None, database_metadata=False):
     distro = {}
     for line in text_file('/etc/os-release').splitlines():
         if '=' in line:
@@ -241,15 +244,43 @@ def collect(sample_seconds=30, sample_interval=5):
                          'Si necesita backend: servicio separado con límites de recursos, proxy existente y puerto loopback confirmado.']},
         'alcance': {'lee_entornos_o_claves': False, 'instala_paquetes': False,
                     'reinicia_servicios': False, 'modifica_firewall': False,
-                    'nota': 'No se leen .env, claves SSH, tokens de Wings, variables Docker, bases de datos ni archivos de jugadores.'}}
+                    'consulta_asignaciones_bd_solo_lectura': read_allocations,
+                    'consulta_metadatos_bd_solo_lectura': database_metadata,
+                    'nota': 'No se leen .env, claves SSH, tokens de Wings, variables Docker, usuarios, contraseñas ni archivos de jugadores. La consulta opcional de asignaciones solo lee estructura y puertos/IP/estado de asignación del panel.'}}
     deep = collect_deep(command, text_file, sample_seconds, sample_interval)
     report['diagnostico_profundo'] = deep
+    report['red_y_reservas'] = collect_network(command, report['puertos'], read_allocations, domain)
+    if domain:
+        report['red_y_reservas']['dominio']['coincidencias_server_name_exactas'] = [
+            record.get('archivo') for record in report['web']['nginx_directivas_permitidas']
+            if any(item.get('directiva') == 'server_name' and domain in item.get('valor', '').split()
+                   for item in record.get('directivas', []))]
+    report['base_de_datos'] = database_inventory(command, report, database_metadata)
     report['evaluacion'] = evaluate_report(report)
     return report
 
 
 def human_bytes(value):
     return 'No disponible' if value is None else ('%.2f GiB' % (value / 1024**3))
+
+
+def planning_summary(report):
+    network = report.get('red_y_reservas', {})
+    ufw = network.get('ufw', {})
+    allocations = network.get('pterodactyl_asignaciones', {})
+    db = report.get('base_de_datos', {})
+    values = db.get('variables_permitidas', {})
+    domain = network.get('dominio', {})
+    firewall_text = ('Activo; %s reglas inventariadas' % len(ufw.get('reglas', []))) if ufw.get('activo') is True else ('Inactivo' if ufw.get('activo') is False else 'Sin confirmar')
+    if ufw.get('status') != 'ok':
+        firewall_text += '; lectura incompleta'
+    allocation_text = ('%s asignaciones consultadas; incluye todos los nodos' % allocations.get('total', 0)) if allocations.get('status') == 'ok' else 'Pendiente: no se completó la lectura local'
+    db_text = ('MariaDB/MySQL ' + values['version']) if values.get('version') else 'Versión de servidor sin confirmar; revisar inventario y permisos'
+    return [('Dominio de la web', domain.get('nombre') or 'Sin indicar'),
+            ('Firewall UFW', firewall_text), ('Reservas de Pterodactyl', allocation_text),
+            ('Base de datos actual', db_text),
+            ('Acceso de MariaDB', ('Puerto ' + values.get('port', 'sin confirmar') + '; socket ' + values.get('socket', 'sin confirmar'))),
+            ('Conexión de la página', 'Aún no configurada. El contenido actual utiliza archivos; una función SQL futura requiere base y cuenta propias.')]
 
 
 def summary_markdown(report):
@@ -270,6 +301,8 @@ def summary_markdown(report):
             '## Hallazgos y verificaciones', '']
     for finding in evaluation.get('hallazgos', []):
         rows.append('- [' + finding['nivel'].upper() + '] ' + finding['titulo'] + ': ' + finding['detalle'])
+    rows += ['', '## Datos para preparar la instalación', '']
+    rows += ['- ' + label + ': ' + value for label, value in planning_summary(report)]
     rows += ['', '## Límites de la revisión', '']
     rows += ['- ' + item for item in evaluation.get('limitaciones', [])]
     rows += ['', '## Próximo paso', '', evaluation.get('siguiente_paso', ''), '',
@@ -283,6 +316,8 @@ def report_html(report):
               'paquetes_instalados': 'Programas instalados', 'docker': 'Contenedores y recursos',
               'web': 'Servidor web y Pterodactyl', 'diagnostico_profundo': 'Mediciones y comprobaciones profundas',
               'evaluacion': 'Evaluación y datos pendientes', 'plan_para_instalador': 'Contexto para planificar después',
+              'red_y_reservas': 'Puertos, reglas de UFW y reservas de Pterodactyl',
+              'base_de_datos': 'Base de datos y criterios de conexión para la web',
               'alcance': 'Alcance del diagnóstico'}
     sections = ''.join('<details' + (' open' if key == 'plan_para_instalador' else '') +
                        '><summary>' + label + '</summary><pre>' +
@@ -296,10 +331,11 @@ def report_html(report):
     cards = '<section class="metrics">' + ''.join('<article><small>' + html.escape(label) + '</small><strong>' + html.escape(value) + '</strong></article>' for label, value in metrics) + '</section>'
     level_labels = {'alerta': 'ATENCIÓN', 'revision': 'REQUIERE REVISIÓN', 'pendiente': 'POR COMPROBAR', 'informativo': 'DATO OBSERVADO'}
     findings = ''.join('<article class="finding ' + html.escape(item['nivel'], quote=True) + '"><b>' + html.escape(level_labels.get(item['nivel'], item['nivel']) + ' · ' + item['titulo']) + '</b><p>' + html.escape(item['detalle']) + '</p></article>' for item in report.get('evaluacion', {}).get('hallazgos', []))
+    planning = '<section class="finding"><h2>Datos para preparar la instalación</h2>' + ''.join('<p><b>' + html.escape(label) + ':</b> ' + html.escape(value) + '</p>' for label, value in planning_summary(report)) + '</section>'
     return ('''<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Diagnóstico del dedicado · Nuevo Mundo</title><style>
 body{margin:0;background:#f2f5fa;color:#183456;font:16px/1.65 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:40px 24px}h1{line-height:1.2}header{border-bottom:3px solid #e4b553;padding-bottom:20px}a{color:#18376f;font-weight:650;margin-right:20px}details,.finding{margin:16px 0;background:white;border:1px solid #d6e0ed;border-radius:7px;padding:18px}summary{cursor:pointer;font-weight:650}pre{font-size:13px;overflow:auto;max-height:600px;white-space:pre-wrap;overflow-wrap:anywhere}.note{background:#fff7df;padding:16px;border-radius:6px}small{color:#53657a}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:24px 0}.metrics article{background:#183456;color:white;padding:20px;border-radius:7px}.metrics small{color:#d6e0ed}.metrics strong{display:block;font-size:25px}.finding{border-left:5px solid #64748b}.finding p{margin:6px 0}.alerta{border-left-color:#b42318}.revision{border-left-color:#b7791f}.informativo{border-left-color:#137c80}</style><main><header><small>DIAGNÓSTICO PROFUNDO / LECTURA PASIVA</small><h1>Diagnóstico del servidor dedicado.</h1><p>Informe privado para estudiar después cómo instalar la página junto a Minecraft y Pterodactyl.</p><a href="informe.json" download>Descargar informe JSON</a><a href="resumen.md" download>Descargar resumen</a></header><p class="note">Esta etapa no instala la página ni cambia servicios. Las mediciones describen el período observado; los datos desconocidos permanecen pendientes de comprobación.</p>''' +
-            '<p>Fecha UTC: ' + html.escape(report['fecha_utc']) + '</p>' + cards + '<h2>Qué se encontró</h2><p>No necesitas interpretar todos los detalles: descarga el informe JSON y compártelo por un canal privado para preparar las opciones de instalación.</p>' + findings + '<h2>Detalles para la revisión técnica</h2><p>Abre una categoría solo si quieres consultar su contenido.</p>' + sections + '</main></html>').encode('utf-8')
+            '<p>Fecha UTC: ' + html.escape(report['fecha_utc']) + '</p>' + cards + planning + '<h2>Qué se encontró</h2><p>No necesitas interpretar todos los detalles: descarga el informe JSON y compártelo por un canal privado para preparar las opciones de instalación.</p>' + findings + '<h2>Detalles para la revisión técnica</h2><p>Abre una categoría solo si quieres consultar su contenido.</p>' + sections + '</main></html>').encode('utf-8')
 
 
 class ReportHandler(BaseHTTPRequestHandler):
@@ -337,6 +373,11 @@ def main():
     parser.add_argument('--ttl', type=int, default=3600, help='Segundos de disponibilidad del enlace (60–14400).')
     parser.add_argument('--sample-seconds', type=int, default=30, help='Muestreo pasivo de recursos, en segundos (0-900; 0 omite la medición de CPU).')
     parser.add_argument('--sample-interval', type=int, default=5, help='Intervalo de muestras (1-30 segundos).')
+    parser.add_argument('--pterodactyl-allocations', action='store_true',
+                        help='Consultar asignaciones del panel por MariaDB local, solo lectura y sin contraseñas.')
+    parser.add_argument('--domain', help='Dominio de la web para observar su resolución DNS, sin modificarla.')
+    parser.add_argument('--database-metadata', action='store_true', help='Consultar versión y ajustes permitidos de MariaDB local, sin contraseñas.')
+    parser.add_argument('--extended', action='store_true', help='Incluir asignaciones y metadatos MariaDB mediante consultas locales de solo lectura.')
     args = parser.parse_args()
     if platform.system() != 'Linux':
         parser.error('El diagnóstico debe ejecutarse en el dedicado Linux, no en Windows.')
@@ -344,6 +385,10 @@ def main():
         parser.error('Puerto o duración fuera de rango.')
     if not 0 <= args.sample_seconds <= 900 or not 1 <= args.sample_interval <= 30:
         parser.error('Muestreo fuera de rango: duración 0-900 e intervalo 1-30 segundos.')
+    if args.domain:
+        args.domain = args.domain.lower().rstrip('.')
+        if len(args.domain) > 253 or not re.fullmatch(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}', args.domain):
+            parser.error('El dominio debe ser un nombre válido sin https:// ni rutas.')
     if args.output:
         output = Path(args.output).expanduser().absolute()
         try:
@@ -354,7 +399,10 @@ def main():
         output = Path(tempfile.mkdtemp(prefix='cnm-diagnostico-'))
     print('Consultando sistema, puertos, servicios, Docker y almacenamiento. No se modifican servicios.', flush=True)
     print('La observación pasiva de recursos dura ' + str(args.sample_seconds) + ' segundos, además del inventario.', flush=True)
-    report = collect(args.sample_seconds, args.sample_interval)
+    if args.pterodactyl_allocations or args.database_metadata or args.extended:
+        print('Se harán las consultas locales solicitadas de asignaciones/metadatos, de solo lectura y sin buscar contraseñas.', flush=True)
+    report = collect(args.sample_seconds, args.sample_interval, args.pterodactyl_allocations or args.extended,
+                     args.domain, args.database_metadata or args.extended)
     report['alcance']['puerto_temporal_loopback'] = args.port if args.serve else None
     json_bytes = (json.dumps(report, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
     page = report_html(report)
