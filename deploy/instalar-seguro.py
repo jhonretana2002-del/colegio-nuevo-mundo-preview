@@ -33,13 +33,14 @@ sys.path.insert(0, str(SOURCE / 'infra/diagnostico'))
 from diagnostico import collect
 
 DOMAIN = 'colegionuevomundo.com'
+PANEL = 'panel.minespazio.net'
 APP = Path('/opt/colegio-nuevo-mundo')
 DATA = Path('/var/lib/colegio-nuevo-mundo')
 CONF = Path('/etc/colegio-nuevo-mundo')
 USER = 'colegio-nm'
 SERVICE = 'colegio-nuevo-mundo.service'
 VHOST = Path('/etc/nginx/sites-available/colegio-nuevo-mundo.conf')
-LINK = Path('/etc/nginx/sites-enabled/colegio-nuevo-mundo.conf')
+LINK = Path('/etc/nginx/sites-enabled/zz-colegio-nuevo-mundo.conf')
 AUTH = Path('/etc/nginx/colegio-nuevo-mundo.htpasswd')
 UNIT = Path('/etc/systemd/system') / SERVICE
 ACME = Path('/var/www/colegio-acme')
@@ -49,6 +50,7 @@ BACKUP_UNIT = Path('/etc/systemd/system/colegio-backup.service')
 BACKUP_TIMER = Path('/etc/systemd/system/colegio-backup.timer')
 HOOK = Path('/etc/letsencrypt/renewal-hooks/deploy/colegio-nuevo-mundo.sh')
 TARGETS = [APP, DATA, CONF, VHOST, LINK, AUTH, UNIT, ACME, BACKUP, BACKUP_BIN, BACKUP_UNIT, BACKUP_TIMER, HOOK]
+LEGACY_LINK = LINK.with_name('colegio-nuevo-mundo.conf')
 CERT_PATHS = [Path('/etc/letsencrypt') / kind / name for kind,name in
               [('live','colegio-nuevo-mundo'),('archive','colegio-nuevo-mundo'),('renewal','colegio-nuevo-mundo.conf')]]
 ENV = {'PATH':'/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL':'C'}
@@ -93,6 +95,47 @@ def dns_addresses(domain):
     return set(json.loads(run([sys.executable,'-c',script,domain],timeout=15)))
 
 
+def web_ports(destination):
+    # Un perfil UFW puede redefinirse. Leer sus puertos efectivos por nombre.
+    spec=destination.split(' (',1)[0]
+    if spec=='Anywhere': return {80,443}
+    if not re.fullmatch(r'[0-9,:/|a-z]+',spec) or not spec[0].isdigit():
+        if not re.fullmatch(r'[A-Za-z][\w .-]{0,80}',spec): return None
+        try: profile=run(['ufw','app','info',spec])
+        except Stop: return None
+        match=re.search(r'(?m)^Ports?:\s*([\d,:/a-z| \t\n]+)\Z',profile.strip())
+        if not match: return None
+        spec='|'.join(match[1].split())
+    result=set()
+    for group in spec.split('|'):
+        numbers,_,protocol=group.partition('/')
+        if protocol=='udp': continue
+        if protocol not in ('','tcp'): return None
+        for item in numbers.split(','):
+            bounds=item.split(':')
+            if len(bounds)>2 or not all(x.isdigit() for x in bounds): return None
+            result.update(port for port in (80,443) if int(bounds[0])<=port<=int(bounds[-1]))
+    return result
+
+
+def unconfirmed_web_ports(ufw):
+    pending={80,443}
+    blocked=set()
+    for rule in ufw.get('reglas',[]):
+        if rule['familia']!='IPv4' or rule['direccion']!='IN': continue
+        destination,*interface=rule['destino'].split(' on ',1)
+        ports=web_ports(destination)
+        if rule['accion']=='ALLOW':
+            if ports is not None and not interface and rule['origen'] in ('Anywhere','0.0.0.0/0'):
+                pending-=ports
+        elif pending:
+            blocked.update(pending if ports is None else pending & ports)
+        if not pending: break
+    if (ufw.get('politicas_predeterminadas') or '').startswith('allow (incoming)'):
+        pending.clear()
+    return sorted(pending | blocked)
+
+
 def gate(report, resolved, local):
     reasons=[];deep=report['diagnostico_profundo'];measurement=deep['medicion'];network=report['red_y_reservas']
     if report['sistema']['distribucion'].get('ID')!='ubuntu' or report['sistema']['distribucion'].get('VERSION_ID')!='22.04':
@@ -101,28 +144,46 @@ def gate(report, resolved, local):
     if not any(x.get('unidad')=='nginx.service' and x.get('estado')=='active' for x in report.get('servicios',{}).get('items',[])):
         reasons.append('Nginx debe estar ya activo; no se arrancará un servidor web compartido automáticamente.')
     if network['ufw']['status']!='ok' or network['ufw']['activo'] is not True: reasons.append('Las reglas activas de UFW no quedaron verificadas.')
+    else:
+        missing=unconfirmed_web_ports(network['ufw'])
+        if missing: reasons.append('UFW: falta confirmar acceso web IPv4 por TCP '+', '.join(map(str,missing))+'. Revise las reglas existentes.')
     if network['pterodactyl_asignaciones']['status']!='ok': reasons.append('No se pudieron confirmar todas las reservas de Pterodactyl.')
     if not network['candidatos_loopback_14874_14900']: reasons.append('No hay un puerto interno candidato confirmado.')
     available=measurement.get('memoria_disponible_minima_bytes')
     if available is None or available < int(4.75*1024**3): reasons.append('No se conserva el margen propuesto de memoria para el host.')
     if measurement.get('cpu_media_porcentaje') is None or measurement['cpu_media_porcentaje']>=85: reasons.append('CPU desconocida o carga media elevada.')
+    if measurement.get('variacion_vm_paginas_o_eventos',{}).get('oom_kill',0)>0: reasons.append('El servidor agotó su memoria durante la muestra.')
     if not resolved or not resolved.issubset(local): reasons.append('El dominio no resuelve exclusivamente a direcciones locales del dedicado. Revise DNS/proxy/NAT.')
+    if any(not ipaddress.ip_address(x).is_global for x in resolved): reasons.append('El dominio debe apuntar a una dirección pública del dedicado.')
     if any(ipaddress.ip_address(x).version==6 for x in resolved): reasons.append('Esta entrega publica por IPv4; hay registros IPv6 que requieren una integración específica.')
     if network['dominio'].get('coincidencias_server_name_exactas'): reasons.append('El dominio ya aparece en un sitio Nginx.')
-    for item in deep['almacenamiento_por_ruta']:
-        if item['ruta'] in ('/opt','/var','/tmp') and (item['status']!='ok' or item['disponible_para_usuario_bytes']<5*1024**3): reasons.append('Espacio sin confirmar o inferior a 5 GiB: '+item['ruta'])
+    storage={row['ruta']:row for row in deep['almacenamiento_por_ruta']}
+    for path in ('/opt','/var','/tmp',str(DATA),str(BACKUP)):
+        item=storage.get(path,{})
+        if (item.get('status')!='ok' or item.get('disponible_para_usuario_bytes',0)<5*1024**3
+            or item.get('montaje',{}).get('solo_lectura') is not False):
+            reasons.append('Almacenamiento sin confirmar, de solo lectura o inferior a 5 GiB en '+path)
     return reasons
 
 
 def plan():
     validate_package()
-    for program in ['nginx','certbot','curl','ip','ss','systemctl','useradd','userdel','runuser','openssl','nice']:
+    if platform.machine() not in ('x86_64','aarch64'): raise Stop('Arquitectura no compatible con el runtime.')
+    for program in ['nginx','certbot','curl','ip','ss','systemctl','useradd','runuser','openssl','flock','tar','sha256sum']:
         if not shutil.which(program): raise Stop('Falta '+program+'. No se instalarán ni actualizarán paquetes automáticamente.')
-    for target in TARGETS+CERT_PATHS:
+    for target in TARGETS+CERT_PATHS+[LEGACY_LINK]:
         if present(target): raise Stop('Ya existe '+str(target)+'. Esta entrega no sobrescribe ni actualiza instalaciones existentes.')
     try: pwd.getpwnam(USER)
     except KeyError: pass
     else: raise Stop('La cuenta del colegio ya existe; requiere revisión.')
+    try: grp.getgrnam(USER)
+    except KeyError: pass
+    else: raise Stop('El grupo del colegio ya existe; requiere revisión.')
+    for unit in (UNIT,BACKUP_UNIT,BACKUP_TIMER):
+        state=subprocess.run(['systemctl','show','--property=LoadState','--value',unit.name],
+                             env=ENV,capture_output=True,text=True,timeout=10)
+        if state.returncode not in (0,4) or state.stdout.strip()!='not-found':
+            raise Stop('systemd ya conoce la unidad '+unit.name+'.')
     print('Revisando recursos durante 30 segundos, reservas, UFW y dominio...',flush=True)
     report=collect(30,5,True,DOMAIN,True)
     try: resolved=dns_addresses(DOMAIN);local=local_addresses()
@@ -133,20 +194,47 @@ def plan():
     # Validar posibilidad real de bind, además de sockets en escucha/reservas.
     with socket.socket() as probe: probe.bind(('127.0.0.1',port))
     text=Path('/etc/nginx/nginx.conf').read_text()
-    match=re.search(r'^\s*user\s+([\w-]+)(?:\s+[\w-]+)?\s*;',text,re.M)
+    match=re.search(r'^\s*user\s+([\w-]+)(?:\s+([\w-]+))?\s*;',text,re.M)
     if not match: raise Stop('No se pudo identificar la cuenta de Nginx.')
-    nginx_gid=pwd.getpwnam(match[1]).pw_gid
+    nginx_gid=grp.getgrnam(match[2]).gr_gid if match[2] else pwd.getpwnam(match[1]).pw_gid
     return {'domain':DOMAIN,'port':port,'nginx_gid':nginx_gid,'runtime':json.loads((SOURCE/'deploy/runtime.json').read_text()),
-            'protected':protected_hashes(),'report_date':report['fecha_utc']}
+            'protected':protected_hashes(),'panel':panel_responses(),'report_date':report['fecha_utc']}
 
 
-def protected_hashes():
-    # Guardar huellas, nunca el contenido privado de sitios ajenos.
+def protected_hashes(candidate=False):
+    # nginx -T entrega los includes en orden de lectura; solo conservamos huellas.
+    dump=run(['nginx','-T'])
     result={}
-    for folder in ['/etc/nginx/sites-enabled','/etc/nginx/conf.d']:
-        for path in Path(folder).glob('*'):
-            if path.is_file() and path not in (LINK,VHOST): result[str(path)]=hashlib.sha256(path.read_bytes()).hexdigest()
+    seen=False
+    parts=re.split(r'^# configuration file (/.+):\n',dump,flags=re.M)
+    for name,content in zip(parts[1::2],parts[2::2]):
+        if Path(name) in (LINK,VHOST):
+            seen=True
+            continue
+        if candidate and seen and re.search(r'(?m)^\s*server\s*\{',content):
+            raise Stop('El colegio quedaría antes de otro sitio de Nginx. Se detiene la publicación para conservar el sitio predeterminado.')
+        result[name]=hashlib.sha256(content.encode()).hexdigest()
+    if not result or (candidate and not seen): raise Stop('No se confirmó el orden de la configuración activa de Nginx.')
     return result
+
+
+def panel_responses():
+    codes=[]
+    for scheme,port in [('http',80),('https',443)]:
+        code=run(['curl','-q','-sS','--noproxy','*','--max-time','8','--head','--resolve',
+                  f'{PANEL}:{port}:127.0.0.1','-o','/dev/null','-w','%{http_code}',f'{scheme}://{PANEL}/'])
+        if not (code.startswith(('2','3')) or code in ('401','403')):
+            raise Stop('El panel existente no respondió normalmente por '+scheme.upper()+'.')
+        codes.append(code)
+    return codes
+
+
+def reload_site(p,op):
+    if protected_hashes(candidate=True)!=p['protected'] or panel_responses()!=p['panel']:
+        raise Stop('Cambió la configuración compartida o la respuesta del panel antes de la recarga.')
+    op.state['reload_attempted']=True
+    op.save()
+    run(['systemctl','reload','nginx'])
 
 
 def write_new(path, content, mode=0o600, gid=None):
@@ -189,11 +277,11 @@ class Operation:
                 if path in (LINK,VHOST):removed_site=True
             except OSError: errors.append('retirar '+str(path))
         attempt(['systemctl','daemon-reload'])
-        if removed_site:
+        if removed_site and self.state.get('reload_attempted'):
             try:run(['nginx','-t']);run(['systemctl','reload','nginx'])
             except Exception:errors.append('recarga de nginx')
-        if self.state['cert_attempt']:
-            attempt(['certbot','delete','--non-interactive','--cert-name','colegio-nuevo-mundo'])
+        if self.state['cert_attempt'] and any(present(x) for x in CERT_PATHS):
+            attempt(['certbot','delete','--config','/dev/null','--no-directory-hooks','--non-interactive','--cert-name','colegio-nuevo-mundo'])
         # Se conservan código/configuración/datos privados para revisión. No se
         # borra la cuenta si hay datos que deban conservar su propietario.
         self.state['status']='fallido';self.state['recovery_errors']=errors;self.save()
@@ -237,7 +325,7 @@ def install(p,email,admin,password,op):
     if not arch: raise Stop('Arquitectura no soportada.')
     version=p['runtime']['version'];archive='node-'+version+'-linux-'+arch+'.tar.xz'
     dest=op.directory/archive
-    run(['curl','-fsSL','--proto','=https','--connect-timeout','15','--max-time','300','https://nodejs.org/dist/'+version+'/'+archive,'-o',dest],timeout=320)
+    run(['curl','-q','-fsSL','--proto','=https','--proto-redir','=https','--connect-timeout','15','--max-time','300','https://nodejs.org/dist/'+version+'/'+archive,'-o',dest],timeout=320)
     if hashlib.sha256(dest.read_bytes()).hexdigest()!=p['runtime']['sha256'][arch]:raise Stop('Runtime inválido.')
     runtime_dir=APP/'node';runtime_dir.mkdir(mode=0o755)
     with tarfile.open(dest) as tar:
@@ -286,32 +374,61 @@ def install(p,email,admin,password,op):
     op.step('Preparar únicamente el sitio del colegio y HTTPS')
     write_new(VHOST,'# managed-by-colegio-nuevo-mundo\nserver {\nlisten 80;\nserver_name '+DOMAIN+';\nlocation ^~ /.well-known/acme-challenge/ { root '+str(ACME)+'; }\nlocation / { return 503; }\n}\n');op.remember(VHOST)
     LINK.symlink_to(VHOST);op.remember(LINK)
-    run(['nginx','-t']);run(['systemctl','reload','nginx'])
+    reload_site(p,op)
+    # Confirmar que el nuevo vhost atiende el webroot, antes de pedir el certificado.
+    challenge=ACME/'.well-known/acme-challenge'
+    challenge.mkdir(parents=True)
+    challenge.parent.chmod(0o755);challenge.chmod(0o755)
+    token=secrets.token_hex(16)
+    probe=challenge/token
+    write_new(probe,token,0o644)
+    try:
+        for _ in range(10):
+            try:
+                result=run(['curl','-q','-fsS','--noproxy','*','--max-time','3','--resolve',
+                            DOMAIN+':80:127.0.0.1','http://'+DOMAIN+'/.well-known/acme-challenge/'+token])
+                if result==token: break
+            except Stop: pass
+            time.sleep(0.5)
+        else: raise Stop('Nginx no sirvió la comprobación HTTP del colegio.')
+    finally: probe.unlink()
+    if panel_responses()!=p['panel']: raise Stop('Cambió la respuesta del panel después de habilitar HTTP.')
     op.state['cert_attempt']=True;op.save()
-    run(['certbot','certonly','--webroot','-w',ACME,'--non-interactive','--agree-tos','--cert-name','colegio-nuevo-mundo','-m',email,'-d',DOMAIN],timeout=180)
+    run(['certbot','certonly','--config','/dev/null','--no-directory-hooks','--webroot','-w',ACME,'--non-interactive','--agree-tos','--cert-name','colegio-nuevo-mundo','-m',email,'-d',DOMAIN],timeout=180)
     config=run([node,release/'deploy/nginx-config.mjs'],env=env)
-    temporary=op.directory/'nginx-candidato.conf';temporary.write_text(config);temporary.chmod(0o600)
-    os.replace(temporary,VHOST)
-    run(['nginx','-t']);run(['systemctl','reload','nginx'])
+    with tempfile.NamedTemporaryFile(mode='w',dir=VHOST.parent,prefix='.colegio-',delete=False) as file:
+        temporary=Path(file.name)
+        try:
+            file.write(config);file.flush()
+            os.replace(temporary,VHOST)
+        finally: temporary.unlink(missing_ok=True)
+    reload_site(p,op)
     # Probar proxy HTTPS local sin depender de hairpin/NAT.
     target='https://'+DOMAIN
-    base=['curl','-fsS','--noproxy','*','--resolve',DOMAIN+':443:127.0.0.1']
-    run(base+[target+'/healthz'])
-    status=run(['curl','-sS','--noproxy','*','--resolve',DOMAIN+':443:127.0.0.1','-o','/dev/null','-w','%{http_code}',target+'/admin/'])
+    base=['curl','-q','-fsS','--noproxy','*','--max-time','8','--resolve',DOMAIN+':443:127.0.0.1']
+    for _ in range(10):
+        try:
+            if json.loads(run(base+[target+'/healthz']))=={'ready':True}: break
+        except (ValueError,Stop): pass
+        time.sleep(0.5)
+    else: raise Stop('La página del colegio no respondió correctamente por HTTPS.')
+    status=run(['curl','-q','-sS','--noproxy','*','--resolve',DOMAIN+':443:127.0.0.1','-o','/dev/null','-w','%{http_code}',target+'/admin/'])
     if status!='401':raise Stop('El editor no quedó protegido por autenticación.')
     # Credencial temporal para probar el acceso, por stdin, sin argv ni logs.
     auth_config='user = '+json.dumps(admin+':'+password,ensure_ascii=False)+'\n'
-    run(base+['--config','-',target+'/admin/'],input=auth_config)
-    if protected_hashes()!=p['protected']:raise Stop('Cambió una configuración ajena durante la instalación; requiere revisión.')
+    if run(base+['--config','-','-o','/dev/null','-w','%{http_code}',target+'/admin/'],input=auth_config)!='200':
+        raise Stop('El editor no respondió correctamente con su cuenta.')
+    if protected_hashes(candidate=True)!=p['protected'] or panel_responses()!=p['panel']:
+        raise Stop('Cambió una configuración ajena o la respuesta del panel durante la instalación.')
     op.step('Respaldar y finalizar')
-    write_new(HOOK,'#!/bin/sh\nnginx -t && systemctl reload nginx\n',0o750);op.remember(HOOK)
+    write_new(HOOK,'#!/bin/sh\n[ "${RENEWED_LINEAGE:-}" = "/etc/letsencrypt/live/colegio-nuevo-mundo" ] || exit 0\nnginx -t && systemctl reload nginx\n',0o750);op.remember(HOOK)
     write_new(BACKUP_BIN,(release/'deploy/respaldar.sh').read_text(),0o750);op.remember(BACKUP_BIN)
     for path,source in [(BACKUP_UNIT,'colegio-backup.service'),(BACKUP_TIMER,'colegio-backup.timer')]:
         write_new(path,(release/'deploy'/source).read_text(),0o644);op.remember(path)
-    write_new(CONF/'installed','instalador-seguro-v1\n')
     run(['systemctl','daemon-reload'])
     run(['systemctl','start','colegio-backup.service'],timeout=300);op.remember(BACKUP)
     run(['systemctl','enable','--now','colegio-backup.timer'])
+    write_new(CONF/'installed','instalador-seguro-v1\n')
     op.state['status']='instalado';op.save()
     print('\nINSTALACIÓN COMPLETADA\nPágina: https://'+DOMAIN+'\nEditor: https://'+DOMAIN+'/admin/\nUsuario: '+admin)
     print('Conserve el estado privado: '+str(op.file)+'\nIncluya los nuevos respaldos en su copia externa. Verifique el acceso desde otra conexión.')

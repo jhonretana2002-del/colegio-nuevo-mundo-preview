@@ -2,21 +2,24 @@
 # Descarga una entrega preparada; nunca compila ni instala paquetes en el host.
 set -euo pipefail
 umask 077
-release="${1:-colegio-installer-v1.0.0-rc3}"
-[[ "$release" =~ ^colegio-installer-v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]] || { echo 'Versión inválida.' >&2; exit 1; }
+release=colegio-installer-v1.0.0-rc4
+[[ $# == 2 && ( $1 == --plan-only || $1 == --install ) && $2 =~ ^[a-f0-9]{64}$ ]] || {
+  echo 'Indique --plan-only o --install y la huella SHA-256 publicada para esta entrega.' >&2; exit 1;
+}
+mode=$1
+digest=$2
 [[ "$EUID" == 0 && "$(uname -s)" == Linux ]] || { echo 'Conecta con una cuenta administradora root del dedicado Linux.' >&2; exit 1; }
 for program in curl python3; do command -v "$program" >/dev/null || { echo "Falta $program. No se instalará automáticamente." >&2; exit 1; }; done
-[[ -r /dev/tty && -w /dev/tty ]] || { echo 'Se necesita una sesión interactiva como Termius.' >&2; exit 1; }
+if [[ $mode == --install && ! -t 0 ]]; then echo 'La instalación requiere una terminal interactiva como Termius.' >&2; exit 1; fi
 work="$(mktemp -d /var/tmp/cnm-paquete.XXXXXXXX)"
-# Se conserva el paquete para poder consultar/reanudar el diagnóstico de errores.
+trap 'rm -rf -- "$work"' EXIT
 base="https://github.com/jhonretana2002-del/colegio-nuevo-mundo-preview/releases/download/$release"
-curl -fsSL --proto '=https' --connect-timeout 15 --max-time 300 "$base/colegio-portable-ubuntu.tar.gz" -o "$work/paquete.tar.gz"
-curl -fsSL --proto '=https' --connect-timeout 15 --max-time 60 "$base/colegio-portable-ubuntu.tar.gz.sha256" -o "$work/paquete.sha256"
-python3 -B - "$work" <<'PY'
-import hashlib,re,sys,tarfile
+curl -q -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 300 "$base/colegio-portable-ubuntu.tar.gz" -o "$work/paquete.tar.gz"
+python3 -IB - "$work" "$digest" <<'PY'
+import hashlib,sys,tarfile
 from pathlib import Path
-p=Path(sys.argv[1]);expected=(p/'paquete.sha256').read_text().split()[0]
-if not re.fullmatch('[0-9a-f]{64}',expected) or hashlib.sha256((p/'paquete.tar.gz').read_bytes()).hexdigest()!=expected:
+p=Path(sys.argv[1])
+if hashlib.sha256((p/'paquete.tar.gz').read_bytes()).hexdigest()!=sys.argv[2]:
     raise SystemExit('El paquete no coincide con su comprobante de integridad.')
 with tarfile.open(p/'paquete.tar.gz') as archive:
     members=archive.getmembers()
@@ -27,5 +30,8 @@ with tarfile.open(p/'paquete.tar.gz') as archive:
             raise SystemExit('El paquete contiene una ruta o tipo de archivo no permitido.')
     archive.extractall(p)
 PY
-printf '\nPaquete descargado en %s\nSe preparará primero un plan; no se ejecutan cambios sin revisarlo.\n' "$work"
-python3 -B "$work/colegio-portable/deploy/instalar-seguro.py" </dev/tty
+if [[ $mode == --plan-only ]]; then
+  python3 -IB "$work/colegio-portable/deploy/instalar-seguro.py" --plan-only
+else
+  python3 -IB "$work/colegio-portable/deploy/instalar-seguro.py"
+fi
