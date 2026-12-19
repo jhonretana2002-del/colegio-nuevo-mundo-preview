@@ -27,6 +27,17 @@ VERSION="$("$APP/node/current/bin/node" -e 'const fs=require("node:fs");const a=
 mkdir "$SNAPSHOT/data/versions"
 cp -a "$DATA/versions/$VERSION" "$SNAPSHOT/data/versions/$VERSION"
 cp -a "$DATA/uploads" "$SNAPSHOT/data/uploads"
+# SQLite ofrece una copia coherente mientras el formulario sigue recibiendo consultas.
+python3 -IB - "$DATA/admissions.sqlite" "$SNAPSHOT/data/admissions.sqlite" <<'PY'
+import sqlite3, sys
+from contextlib import closing
+from pathlib import Path
+source = Path(sys.argv[1]).as_uri() + '?mode=ro'
+with closing(sqlite3.connect(source, uri=True)) as db, closing(sqlite3.connect(sys.argv[2])) as copy:
+    db.backup(copy, pages=128)
+    if copy.execute('PRAGMA quick_check').fetchone() != ('ok',):
+        raise SystemExit('No se pudo verificar la copia de admisiones.')
+PY
 cp -a "$APP/current/." "$SNAPSHOT/app"
 cp -a "$CONF/." "$SNAPSHOT/config/"
 cp /etc/nginx/sites-available/colegio-nuevo-mundo.conf "$SNAPSHOT/config/nginx.conf"

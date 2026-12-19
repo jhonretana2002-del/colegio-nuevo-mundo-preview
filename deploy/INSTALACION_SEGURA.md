@@ -4,11 +4,19 @@ Esta entrega prepara **colegionuevomundo.com** en Ubuntu 22.04, reutilizando Ngi
 
 ## Un comando en Termius
 
-La entrega `colegio-installer-v1.0.0-rc4` se publica cuando pasan las pruebas. El comando de Termius descarga primero el lanzador desde el commit revisado. Recibe dos argumentos, el modo de ejecución y la huella SHA-256 del paquete de esa entrega.
+La entrega `colegio-installer-v1.0.0-rc5` se publica cuando pasan las pruebas. El comando de Termius descarga primero el lanzador desde el commit revisado. Recibe dos argumentos, el modo de ejecución y la huella SHA-256 del paquete de esa entrega.
 
 Con `--plan-only` se comprueban las condiciones del dedicado y se termina antes de crear la cuenta del colegio o recargar Nginx. Con `--install` se repiten las comprobaciones y se piden las confirmaciones. El lanzador descarga el paquete en una carpeta privada, compara su huella con la indicada y elimina la descarga al salir.
 
 El programa primero valida el plan. Si cumple las condiciones, muestra qué hará y pide confirmar el respaldo y la ejecución, correo para HTTPS y una cuenta propia del editor. La contraseña se introduce sin mostrarla y no se pasa por argumentos. La autenticación se comprueba antes de marcar la instalación como terminada.
+
+## Acceso y seguimiento de admisiones
+
+El [panel del colegio](https://colegionuevomundo.com/admin/) y la [bandeja de admisiones](https://colegionuevomundo.com/admin/admisiones.html) usan la misma cuenta. Al instalar, pulse Enter para aceptar el usuario `administrador` o escriba su propio nombre de usuario. Elija una contraseña de 14 a 128 caracteres y guárdela en su gestor. Termius muestra las direcciones y el usuario al finalizar.
+
+En la página de Admisiones, la familia revisa su consulta, autoriza el uso de sus datos para seguimiento y pulsa **Enviar al colegio**. Recibe una referencia. WhatsApp sigue disponible como canal independiente. El personal puede buscar, filtrar, marcar **En contacto** o **Resuelta** y eliminar una solicitud. La vista estática de GitHub conserva los ejemplos y el envío por WhatsApp.
+
+La capacidad de la bandeja activa es de 10 000 solicitudes. Si alcanza ese límite, el colegio puede revisar y eliminar registros desde el panel y WhatsApp sigue disponible. El servicio guarda las solicitudes en `/var/lib/colegio-nuevo-mundo/admissions.sqlite`. El respaldo incluye una copia coherente de esa base. Limite el acceso a los respaldos externos al personal autorizado. Eliminar una solicitud la retira de la bandeja activa. Las copias locales anteriores rotan a los 14 días y las externas siguen la retención del propietario.
 
 ## Condiciones que detienen la instalación
 

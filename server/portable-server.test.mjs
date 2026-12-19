@@ -10,6 +10,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {createPortableApp} from './portable-server.mjs';
 import {newTestimonial} from '../lib/testimonials.mjs';
+import {randomUUID} from 'node:crypto';
 const key='private-test-key-'.repeat(5),origin='https://colegio.example';
 test('el punto de entrada funciona a través del enlace de publicación',async t=>{
  const root=await mkdtemp(path.join(tmpdir(),'colegio-entry-test-'));
@@ -62,6 +63,29 @@ test('un conflicto o contenido inválido conserva la versión anterior completa'
  content.inicio.antetitulo='Edición obsoleta';assert.equal((await publish(content,previous.hash)).status,409);
  content.visual.logo='assets/cargas/falta-123456789012.png';assert.equal((await publish(content)).status,400);
  assert.equal((await app.current()).inicio.antetitulo,'Primera edición');assert.equal((await app.current()).visual.logo.includes('falta'),false);
+});
+test('la familia confirma, el personal da seguimiento y la bandeja persiste',async t=>{
+ const {url,root,headers}=await fixture(t);
+ const request={id:randomUUID(),name:'Familia de prueba',role:'Madre, padre o encargado',phone:'0000-0000',
+  email:'',level:'Deseo orientación sobre el nivel',message:'Información sobre matrícula',consent:true};
+ const send=(data,site=origin)=>fetch(url+'/api/admissions',{method:'POST',headers:{origin:site,'content-type':'application/json'},body:JSON.stringify(data)});
+ const inbox='/api/admin/admissions',privateHeaders={...headers,'content-type':'application/json'};
+ assert.match(await(await fetch(url+'/admisiones/')).text(),/id="admission-send"/);
+ assert.equal((await send({...request,consent:false})).status,400);
+ assert.equal((await send(request,'https://otra.example')).status,403);
+ for(let i=0;i<2;i++){const reply=await send(request);assert.equal(reply.status,201);assert.deepEqual(await reply.json(),{id:request.id});}
+ assert.equal((await fetch(url+inbox)).status,401);
+ const list=await(await fetch(url+inbox+'?q=matricula&level=Orientaci%C3%B3n',{headers})).json();
+ assert.equal(list.total,1);assert.equal(list.items[0].status,'nueva');
+ const update=(method,input)=>fetch(url+inbox+'/'+request.id,{method,headers:privateHeaders,body:JSON.stringify(input)});
+ assert.equal((await update('PATCH',{status:'en_contacto',revision:1})).status,200);
+ assert.equal((await update('PATCH',{status:'resuelta',revision:1})).status,409);
+ await createPortableApp({dataRoot:root,origin,editorKey:key});
+ const followed=await(await fetch(url+inbox+'?status=en_contacto',{headers})).json();
+ assert.equal(followed.total,1);
+ assert.equal((await update('DELETE',{revision:2})).status,200);
+ const empty=await(await fetch(url+inbox+'?page=2',{headers})).json();
+ assert.deepEqual(empty,{items:[],total:0,page:1});
 });
 test('acepta medios con huella válida, rechaza archivos falsos y permite streaming',async t=>{
  const {url,headers,app,publish}=await fixture(t);const png=Buffer.from([137,80,78,71,13,10,26,10,1,2,3]);const hash=createHash('sha256').update(png).digest('hex').slice(0,12);const name=`assets/cargas/escudo-${hash}.png`;

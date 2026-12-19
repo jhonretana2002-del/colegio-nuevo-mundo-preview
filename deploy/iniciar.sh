@@ -2,7 +2,7 @@
 # Descarga una entrega preparada; nunca compila ni instala paquetes en el host.
 set -euo pipefail
 umask 077
-release=colegio-installer-v1.0.0-rc4
+release=colegio-installer-v1.0.0-rc5
 [[ $# == 2 && ( $1 == --plan-only || $1 == --install ) && $2 =~ ^[a-f0-9]{64}$ ]] || {
   echo 'Indique --plan-only o --install y la huella SHA-256 publicada para esta entrega.' >&2; exit 1;
 }

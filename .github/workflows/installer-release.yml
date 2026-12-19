@@ -52,4 +52,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" paquete/* --target "$GITHUB_SHA" --prerelease --title "Instalador inicial revisado" --notes "Entrega para primera instalación en Ubuntu 22.04. Primero valida el plan; no modifica firewall ni SQL ni actualiza instalaciones existentes. Probada en VM con Nginx/systemd y certificado ficticio; la emisión pública requiere DNS y acceso reales."
+        run: gh release create "$GITHUB_REF_NAME" paquete/* --target "$GITHUB_SHA" --prerelease --title "Instalador inicial revisado" --notes "Entrega para primera instalación en Ubuntu 22.04. Incluye el editor, la bandeja privada de admisiones y respaldo de SQLite. Valida el plan y conserva las reglas del firewall y la base de Pterodactyl. Probada en VM con Nginx/systemd y certificado ficticio; la emisión pública requiere DNS y acceso reales."

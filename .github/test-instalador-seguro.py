@@ -1,11 +1,15 @@
 """Solo VM desechable de GitHub Actions; nunca ejecutar en el dedicado."""
 import importlib.util
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import sqlite3
+import tarfile
+import uuid
 from unittest.mock import patch
 
 if os.environ.get('GITHUB_ACTIONS')!='true' or os.environ.get('CNM_INSTALLER_VM_TEST')!='1':
@@ -94,6 +98,30 @@ assert real(['systemctl','is-active',safe.SERVICE]).strip()=='active'
 archive,=safe.BACKUP.glob('*.tar.gz')
 real(['sha256sum','--check',str(archive)+'.sha256'])
 assert 'data/active.json' in real(['tar','-tzf',archive]).splitlines()
+# Recorrer el flujo real por HTTPS en este sitio de prueba, incluida una restauración.
+web='https://colegio.example'
+client=['curl','-q','-fsS','--noproxy','*','--resolve','colegio.example:443:127.0.0.1','--cacert',cert/'fullchain.pem']
+query={'id':str(uuid.uuid4()),'name':'Familia de prueba','role':'Estudiante','phone':'0000-0000',
+       'email':'','level':'III Ciclo','message':'Consulta de la prueba de instalación','consent':True}
+def submit(path,method,data,private=False):
+    options=['-H','Origin: '+web,'-H','Content-Type: application/json','-X',method,'--data-binary','@-']
+    if private: options+=auth+['-H','X-Colegio-Editor: 1']
+    return json.loads(real(client+options+[web+path],input=json.dumps(data)))
+auth=['-u','administrador:Prueba "ü": $2026!']  # Solo credencial ficticia de CI.
+route='/api/admin/admissions'
+assert submit('/api/admissions','POST',query)=={'id':query['id']}
+assert json.loads(real(client+auth+[web+route]))['items'][0]['id']==query['id']
+submit(route+'/'+query['id'],'PATCH',{'revision':1,'status':'en_contacto'},True)
+real(['systemctl','restart',safe.SERVICE])
+real(['systemctl','start','colegio-backup.service'])
+saved=max(safe.BACKUP.glob('*.tar.gz'),key=lambda p:p.stat().st_mtime_ns)
+with tempfile.TemporaryDirectory() as tmp,tarfile.open(saved) as tar:
+    destination=Path(tmp)/'admissions.sqlite'
+    destination.write_bytes(tar.extractfile('data/admissions.sqlite').read())
+    with sqlite3.connect(destination) as db:
+        assert db.execute('SELECT id,status FROM admissions').fetchall()==[(query['id'],'en_contacto')]
+submit(route+'/'+query['id'],'DELETE',{'revision':2},True)
+assert json.loads(real(client+auth+[web+route]))['total']==0
 # Simular un fallo después de publicar: retirar únicamente recursos registrados.
 op.rollback()
 assert safe.protected_hashes()==baseline

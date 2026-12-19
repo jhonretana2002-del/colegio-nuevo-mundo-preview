@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Primera instalación con plan previo. No actualiza instalaciones existentes.
 
-No instala paquetes, abre firewall, modifica SQL ni reinicia servicios ajenos.
+No instala paquetes, abre firewall, modifica MariaDB ni reinicia servicios ajenos.
 El recuperador solo retira recursos propios registrados; preserva datos/código.
 """
 import argparse
@@ -168,6 +168,7 @@ def gate(report, resolved, local):
 
 def plan():
     validate_package()
+    run([sys.executable,'-IB','-c','import sqlite3'])
     if platform.machine() not in ('x86_64','aarch64'): raise Stop('Arquitectura no compatible con el runtime.')
     for program in ['nginx','certbot','curl','ip','ss','systemctl','useradd','runuser','openssl','flock','tar','sha256sum']:
         if not shutil.which(program): raise Stop('Falta '+program+'. No se instalarán ni actualizarán paquetes automáticamente.')
@@ -418,6 +419,14 @@ def install(p,email,admin,password,op):
     auth_config='user = '+json.dumps(admin+':'+password,ensure_ascii=False)+'\n'
     if run(base+['--config','-','-o','/dev/null','-w','%{http_code}',target+'/admin/'],input=auth_config)!='200':
         raise Stop('El editor no respondió correctamente con su cuenta.')
+    for route in ('/admin/admisiones.html','/api/admin/admissions'):
+        check=['curl','-q','-sS','--max-time','8','--noproxy','*','--resolve',DOMAIN+':443:127.0.0.1',
+               '-o','/dev/null','-w','%{http_code}',target+route]
+        if run(check)!='401' or run(check+['--config','-'],input=auth_config)!='200':
+            raise Stop('No se pudo confirmar el acceso privado a la bandeja de admisiones.')
+    inbox=json.loads(run(base+['--config','-',target+'/api/admin/admissions'],input=auth_config))
+    if not isinstance(inbox.get('items'),list) or not isinstance(inbox.get('total'),int):
+        raise Stop('La bandeja de admisiones no respondió correctamente.')
     if protected_hashes(candidate=True)!=p['protected'] or panel_responses()!=p['panel']:
         raise Stop('Cambió una configuración ajena o la respuesta del panel durante la instalación.')
     op.step('Respaldar y finalizar')
@@ -430,7 +439,8 @@ def install(p,email,admin,password,op):
     run(['systemctl','enable','--now','colegio-backup.timer'])
     write_new(CONF/'installed','instalador-seguro-v1\n')
     op.state['status']='instalado';op.save()
-    print('\nINSTALACIÓN COMPLETADA\nPágina: https://'+DOMAIN+'\nEditor: https://'+DOMAIN+'/admin/\nUsuario: '+admin)
+    print('\nINSTALACIÓN COMPLETADA\nPágina: https://'+DOMAIN+'\nPanel: https://'+DOMAIN+'/admin/\nAdmisiones: https://'+DOMAIN+'/admin/admisiones.html\nUsuario: '+admin)
+    print('Para entrar use la contraseña que eligió en Termius. Guárdela en su gestor de contraseñas.')
     print('Conserve el estado privado: '+str(op.file)+'\nIncluya los nuevos respaldos en su copia externa. Verifique el acceso desde otra conexión.')
 
 
@@ -443,7 +453,7 @@ def main():
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:raise Stop('Otra instalación del colegio está en ejecución.')
         p=plan()
-        print('\nPLAN: '+DOMAIN+'\nBackend: 127.0.0.1:'+str(p['port'])+'\nMemoria máxima: 512 MiB; CPU: medio núcleo.\nSe crearán cuenta, servicio, carpetas y sitio propios.\nNo se instalarán paquetes ni se cambiarán UFW, SQL, PHP, Docker o Wings.')
+        print('\nPLAN: '+DOMAIN+'\nBackend: 127.0.0.1:'+str(p['port'])+'\nMemoria máxima: 512 MiB; CPU: medio núcleo.\nSe crearán cuenta, servicio, carpetas y sitio propios.\nNo se instalarán paquetes ni se cambiarán UFW, MariaDB, PHP, Docker o Wings.')
         print('El runtime será '+p['runtime']['version']+'. Nginx se validará y recargará; sigue siendo un servicio compartido.')
         if args.plan_only:return 0
         if not sys.stdin.isatty():raise Stop('Falta una terminal interactiva.')

@@ -253,14 +253,59 @@
   const review = document.getElementById('admission-contact-review');
   const preview = document.getElementById('admission-contact-preview');
   const whatsapp = document.getElementById('admission-contact-whatsapp');
+  const consent = document.getElementById('admission-consent');
+  const send = document.getElementById('admission-send');
+  const receipt = document.getElementById('admission-receipt');
+  let requestId;
   const resetReview = () => {
     review.hidden = true;
     whatsapp.removeAttribute('href');
+    if (send) {
+      requestId = null;
+      send.disabled = true;
+      consent.checked = false;
+      receipt.textContent = '';
+    }
     ['name','phone','message'].forEach(key => form.elements.namedItem(key).setCustomValidity(''));
   };
   form.addEventListener('input', resetReview);
   form.addEventListener('change', resetReview);
   form.addEventListener('reset', resetReview);
+  if (send) {
+    consent.addEventListener('change', () => { send.disabled = !consent.checked; });
+    send.addEventListener('click', async () => {
+      if (send.disabled || !consent.checked || !form.reportValidity()) return;
+      requestId ??= crypto.randomUUID();
+      const input = Object.fromEntries(new FormData(form));
+      send.disabled = true;
+      consent.disabled = true;
+      form.inert = true;
+      receipt.textContent = 'Enviando su consulta…';
+      try {
+        const response = await fetch('/api/admissions', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({...input,id:requestId,consent:true}), signal:AbortSignal.timeout(15000)
+        });
+        if (!response.ok) {
+          if (response.status === 429) throw Error('Ha enviado varias consultas. Espere un minuto o utilice WhatsApp.');
+          const details = await response.json();
+          throw Error(details.error || 'Revise los campos e inténtelo nuevamente.');
+        }
+        const result = await response.json();
+        if (result.id !== requestId) throw Error('No se pudo confirmar la recepción. Puede volver a intentar.');
+        form.reset();
+        receipt.textContent = 'El colegio recibió su consulta. Su referencia es '+result.id+'.';
+        receipt.focus();
+      } catch (error) {
+        receipt.textContent = error instanceof TypeError || error.name==='TimeoutError'
+          ? 'No se pudo confirmar el envío. Vuelva a intentar con los mismos datos.' : error.message;
+      } finally {
+        form.inert = false;
+        consent.disabled = false;
+        send.disabled = !consent.checked;
+      }
+    });
+  }
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (!form.reportValidity()) return;

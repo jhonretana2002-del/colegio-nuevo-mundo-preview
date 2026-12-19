@@ -8,6 +8,7 @@ import {renderPublication} from '../scripts/render-publication.mjs';
 import {mediaPaths} from '../lib/portable-content.mjs';
 import {validateDraft} from '../admin/validacion.mjs';
 import {compatibleDraft} from '../admin/autoguardado.mjs';
+import {admissionsStore} from './admissions.mjs';
 
 const defaultApp=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const mediaPattern=/^[a-zA-Z0-9][a-zA-Z0-9/_-]*\.(?:png|jpg|webp|mp4)$/;
@@ -46,6 +47,7 @@ export async function createPortableApp({appRoot=defaultApp,dataRoot,origin,edit
  appRoot=await realpath(appRoot);await mkdir(dataRoot,{recursive:true});dataRoot=await realpath(dataRoot);
  if(dataRoot===path.parse(dataRoot).root||dataRoot===appRoot||dataRoot.startsWith(appRoot+path.sep)||appRoot.startsWith(dataRoot+path.sep))throw Error('Los datos deben quedar en una carpeta dedicada, separada del código.');
  const versions=path.join(dataRoot,'versions'),uploads=path.join(dataRoot,'uploads');await mkdir(versions,{recursive:true});await mkdir(uploads,{recursive:true});
+ const admissions=admissionsStore(path.join(dataRoot,'admissions.sqlite'));
  const lumi=await readFile(path.join(appRoot,'partials/lumi.html'),'utf8');let writing=false;
  const activeFile=path.join(dataRoot,'active.json');
  async function active(){const item=JSON.parse(await readFile(activeFile,'utf8'));if(!/^[0-9a-f-]{36}$/.test(item.id)||!/^[0-9a-f]{64}$/.test(item.hash))throw Error('La versión activa es inválida.');return item;}
@@ -56,7 +58,7 @@ export async function createPortableApp({appRoot=defaultApp,dataRoot,origin,edit
   const errors=validateDraft(data);if(errors.length)throw fail(400,errors.join(' '));
   if(data.basePath!=='/'||data.publicUrl!==origin+'/')throw fail(400,'La dirección del sitio no se puede cambiar desde el editor.');
   for(const name of mediaPaths(data)){try{await mediaFile(name);}catch{throw fail(400,'Falta un archivo del contenido: '+name);}}
-  const built=await renderPublication(data,lumi);const id=randomUUID();const staging=path.join(versions,'.preparing-'+id);const target=path.join(versions,id);
+  const built=await renderPublication(data,lumi,{receiveAdmissions:true});const id=randomUUID();const staging=path.join(versions,'.preparing-'+id);const target=path.join(versions,id);
   await mkdir(staging);
   try{
    for(const [name,text] of built.files){const file=path.join(staging,name);await mkdir(path.dirname(file),{recursive:true});await writeFile(file,text,{flag:'wx'});}
@@ -67,7 +69,10 @@ export async function createPortableApp({appRoot=defaultApp,dataRoot,origin,edit
   }catch(error){await rm(staging,{recursive:true,force:true});throw error;}
  }
  if(!await exists(activeFile)){const initial=JSON.parse(await readFile(path.join(appRoot,'contenido/colegio.json'),'utf8'));initial.basePath='/';initial.publicUrl=origin+'/';await writeVersion(initial);}
- else await content(await active());
+ else {
+  const previous=await active(),saved=await content(previous);
+  if(!(await readFile(path.join(versionPath(previous),'admisiones/index.html'),'utf8')).includes('id="admission-send"'))await writeVersion(saved,previous);
+ }
 
  function requireEditor(req,write=false){
   if(!equal(req.headers['x-colegio-editor-key'],editorKey))throw fail(401,'Acceso del administrador requerido.');
@@ -76,8 +81,21 @@ export async function createPortableApp({appRoot=defaultApp,dataRoot,origin,edit
  async function handler(req,res){
   try{
    let pathname;let parsed;try{parsed=new URL(req.url,'http://127.0.0.1');pathname=decodeURIComponent(parsed.pathname);}catch{throw fail(400,'Dirección inválida.');}
-   const editor=pathname==='/admin'||pathname.startsWith('/admin/')||pathname.startsWith('/api/editor/');
+   const editor=pathname==='/admin'||pathname.startsWith('/admin/')||pathname.startsWith('/api/editor/')||pathname.startsWith('/api/admin/');
    if(editor)requireEditor(req,!['GET','HEAD'].includes(req.method));
+   if(pathname==='/api/admissions'||pathname==='/api/admin/admissions'||pathname.startsWith('/api/admin/admissions/')){
+    if(req.method==='GET'&&pathname==='/api/admin/admissions'){json(res,200,admissions.list(parsed.searchParams));return;}
+    const incoming=pathname==='/api/admissions'&&req.method==='POST';
+    const record=pathname.match(/^\/api\/admin\/admissions\/([^/]+)$/);
+    if(!incoming&&!(record&&['PATCH','DELETE'].includes(req.method)))throw fail(405,'Método no permitido.');
+    if(req.headers.origin!==origin)throw fail(403,'Origen de solicitud inválido.');
+    if(req.headers['content-type']?.split(';')[0].trim()!=='application/json')throw fail(415,'Se requiere JSON.');
+    const bytes=await body(req,8192);
+    let input;try{input=JSON.parse(bytes);}catch{throw fail(400,'Solicitud inválida.');}
+    if(incoming)json(res,201,admissions.receive(input));
+    else json(res,200,admissions.change(record[1],input,req.method==='DELETE'));
+    return;
+   }
    if(req.method==='GET'&&pathname==='/healthz'){json(res,200,{ready:true});return;}
    if(req.method==='GET'&&pathname==='/api/editor/runtime.js'){
     res.writeHead(200,{'Content-Type':mime['.js'],'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end('window.colegioServer = {enabled:true};\n');return;
@@ -120,8 +138,10 @@ export async function createPortableApp({appRoot=defaultApp,dataRoot,origin,edit
    if(name.startsWith('assets/cargas/')){await sendFile(req,res,await mediaFile(name));return;}
    if(!staticAllowed(name))throw fail(404,'No encontrado.');
    const staticFile=await inside(appRoot,name);
-   if(name==='admin/index.html'){
-    let html=await readFile(staticFile,'utf8');html=html.replace('</head>','<script src="/api/editor/runtime.js"></script></head>');
+   if(name==='admin/index.html'||name==='admin/admisiones.html'){
+    let html=await readFile(staticFile,'utf8');
+    if(name==='admin/index.html')html=html.replace('</head>','<script src="/api/editor/runtime.js"></script></head>');
+    else html=html.replace('data-static-preview="true"','data-static-preview="false"');
     res.writeHead(200,{'Content-Type':mime['.html'],'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(req.method==='HEAD'?undefined:html);return;
    }
    await sendFile(req,res,staticFile,name.startsWith('admin/')||name.startsWith('lib/')||name.startsWith('scripts/'));
