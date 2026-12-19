@@ -28,8 +28,18 @@ baseline=safe.protected_hashes()
 p={'port':14874,'domain':safe.DOMAIN,'nginx_gid':__import__('pwd').getpwnam('www-data').pw_gid,
    'runtime':__import__('json').loads((source.parent/'runtime.json').read_text()),'protected':baseline,'report_date':'fixture'}
 op=safe.Operation()
-safe.install(p,'fixture@example.org','administrador','Prueba segura 2026!',op)
+try:
+    safe.install(p,'fixture@example.org','administrador','Prueba segura 2026!',op)
+except Exception:
+    subprocess.run(['systemctl','status',safe.SERVICE,'--no-pager'])
+    subprocess.run(['journalctl','-u',safe.SERVICE,'--no-pager','-n','40'])
+    op.rollback()
+    raise
 assert op.state['status']=='instalado'
+for root,dirs,files in os.walk(safe.APP):
+    assert Path(root).stat().st_uid==0
+    for name in files:
+        assert (Path(root)/name).lstat().st_uid==0
 assert safe.protected_hashes()==baseline
 assert real(['systemctl','is-active',safe.SERVICE]).strip()=='active'
 assert list(safe.BACKUP.glob('*.tar.gz'))

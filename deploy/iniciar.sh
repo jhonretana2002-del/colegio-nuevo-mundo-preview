@@ -2,7 +2,7 @@
 # Descarga una entrega preparada; nunca compila ni instala paquetes en el host.
 set -euo pipefail
 umask 077
-release="${1:-colegio-installer-v1.0.0-rc1}"
+release="${1:-colegio-installer-v1.0.0-rc2}"
 [[ "$release" =~ ^colegio-installer-v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]] || { echo 'Versión inválida.' >&2; exit 1; }
 [[ "$EUID" == 0 && "$(uname -s)" == Linux ]] || { echo 'Conecta con una cuenta administradora root del dedicado Linux.' >&2; exit 1; }
 for program in curl python3; do command -v "$program" >/dev/null || { echo "Falta $program. No se instalará automáticamente." >&2; exit 1; }; done

@@ -252,9 +252,11 @@ def install(p,email,admin,password,op):
     (runtime_dir/'current').symlink_to(node.parent.parent,target_is_directory=True)
     release=APP/'release';shutil.copytree(SOURCE,release,ignore=shutil.ignore_patterns('.git','__pycache__','tmp','output'))
     for root,dirs,files in os.walk(APP):
+        os.chown(root,0,0)
         Path(root).chmod(0o755)
         for file in files:
             path=Path(root)/file
+            os.chown(path,0,0,follow_symlinks=False)
             if not path.is_symlink():path.chmod(0o755 if path==node else 0o644)
     (APP/'current').symlink_to(release,target_is_directory=True)
     op.step('Crear cuenta, datos y autenticación del colegio')

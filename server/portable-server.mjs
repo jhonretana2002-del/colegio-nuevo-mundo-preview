@@ -130,7 +130,7 @@ export async function createPortableApp({appRoot=defaultApp,dataRoot,origin,edit
  return {handler,current:async()=>content(await active()),active,dataRoot};
 }
 
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+if(process.argv[1]&&await realpath(path.resolve(process.argv[1])).catch(()=>null)===fileURLToPath(import.meta.url)){
  const app=await createPortableApp({dataRoot:process.env.DATA_ROOT,origin:process.env.SITE_ORIGIN,editorKey:process.env.EDITOR_KEY});
  if(process.argv.includes('--init')){console.log('Contenido inicial preparado; los datos existentes se conservaron.');}
  else{

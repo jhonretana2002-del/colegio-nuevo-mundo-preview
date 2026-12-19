@@ -1,13 +1,25 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,symlink} from 'node:fs/promises';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {createPortableApp} from './portable-server.mjs';
 import {newTestimonial} from '../lib/testimonials.mjs';
 const key='private-test-key-'.repeat(5),origin='https://colegio.example';
+test('el punto de entrada funciona a través del enlace de publicación',async t=>{
+ const root=await mkdtemp(path.join(tmpdir(),'colegio-entry-test-'));
+ t.after(()=>rm(root,{recursive:true,force:true}));
+ const link=path.join(root,'entry.mjs');
+ try{await symlink(fileURLToPath(new URL('./portable-server.mjs',import.meta.url)),link);}
+ catch(error){if(process.platform==='win32'&&error.code==='EPERM'){t.skip('Windows requiere permiso para enlaces');return;}throw error;}
+ await promisify(execFile)(process.execPath,[link,'--init'],{env:{...process.env,DATA_ROOT:path.join(root,'data'),SITE_ORIGIN:origin,EDITOR_KEY:key},windowsHide:true});
+ assert.ok(JSON.parse(await readFile(path.join(root,'data','active.json'),'utf8')).id);
+});
 async function fixture(t){
  const root=await mkdtemp(path.join(tmpdir(),'colegio-portable-test-'));
  const app=await createPortableApp({dataRoot:root,origin,editorKey:key});const server=createServer(app.handler);
