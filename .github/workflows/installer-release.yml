@@ -1,0 +1,54 @@
+name: Construir instalador revisado
+on:
+  push:
+    tags: ['colegio-installer-v*']
+  pull_request:
+    paths: ['deploy/**', '.github/test-instalador-seguro.py', '.github/workflows/installer-release.yml']
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Pruebas del proyecto y del plan
+        run: |
+          bash -n deploy/iniciar.sh
+          python3 -m unittest discover -s infra/diagnostico -p 'test_*.py' -q
+          python3 -m unittest discover -s deploy -p 'test_*.py' -q
+          node --test scripts/*.test.mjs server/*.test.mjs
+          node scripts/verificar-sitio.mjs
+          node scripts/crear-paquete.mjs
+          cd output/portable
+          tar -xzf colegio-portable-ubuntu.tar.gz
+      - name: Preparar únicamente la VM desechable de CI
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nginx certbot
+      - name: Instalar y recuperar en VM con systemd real
+        run: sudo env GITHUB_ACTIONS=true CNM_INSTALLER_VM_TEST=1 python3 .github/test-instalador-seguro.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paquete-instalador
+          path: |
+            output/portable/colegio-portable-ubuntu.tar.gz
+            output/portable/colegio-portable-ubuntu.tar.gz.sha256
+  publicar:
+    needs: validar
+    if: startsWith(github.ref, 'refs/tags/colegio-installer-v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: paquete-instalador
+          path: paquete
+      - name: Publicar únicamente después de pasar las pruebas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" paquete/* --target "$GITHUB_SHA" --prerelease --title "Instalador inicial revisado" --notes "Entrega para primera instalación en Ubuntu 22.04. Primero valida el plan; no modifica firewall ni SQL ni actualiza instalaciones existentes. Probada en VM con Nginx/systemd y certificado ficticio; la emisión pública requiere DNS y acceso reales."

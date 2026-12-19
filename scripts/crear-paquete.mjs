@@ -9,7 +9,7 @@ const destination=path.resolve(process.argv[2]??path.join(root,'output/portable'
 await mkdir(destination,{recursive:true});const staging=await mkdtemp(path.join(destination,'.build-'));
 const packageRoot=path.join(staging,'colegio-portable');await mkdir(packageRoot);
 const ignored=new Set(['.git','node_modules','tmp','output','.github']);
-const directories=new Set(['admin','lib','scripts','server','deploy','assets','contenido','partials','conocenos','oferta-educativa','vida-en-el-colegio','admisiones','contacto','noticias']);
+const directories=new Set(['admin','lib','scripts','server','deploy','infra','assets','contenido','partials','conocenos','oferta-educativa','vida-en-el-colegio','admisiones','contacto','noticias']);
 const manifest=[];
 async function copy(dir='',top=true){
  for(const entry of await readdir(path.join(root,dir),{withFileTypes:true})){
@@ -18,7 +18,7 @@ async function copy(dir='',top=true){
   if(entry.isSymbolicLink())throw Error('El paquete no admite enlaces simbólicos: '+relative);
   if(entry.isDirectory()){if(top&&!directories.has(entry.name))continue;await mkdir(path.join(packageRoot,relative),{recursive:true});await copy(relative,false);continue;}
   if(top&&!/\.(?:html|js|mjs|css|svg|png|jpg|webp|mp4|json|md|txt)$/.test(entry.name))continue;
-  if(!top&&!/\.(?:html|js|mjs|cjs|css|svg|png|jpg|webp|mp4|json|md|txt|woff2|sh|service|timer)$/.test(entry.name))continue;
+  if(!top&&!/\.(?:html|js|mjs|cjs|css|svg|png|jpg|webp|mp4|json|md|txt|woff2|sh|py|service|timer)$/.test(entry.name))continue;
   const bytes=await readFile(path.join(root,relative));const textFile=/\.(?:html|js|mjs|cjs|css|json|md|txt|sh|service|timer)$/.test(entry.name);
   const content=textFile?Buffer.from(bytes.toString('utf8').replaceAll('\r\n','\n')):bytes;
   await writeFile(path.join(packageRoot,relative),content);manifest.push(createHash('sha256').update(content).digest('hex')+'  '+relative);

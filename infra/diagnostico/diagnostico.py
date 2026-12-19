@@ -36,7 +36,7 @@ def command(args, timeout=18, include_stderr=False, clean_env=False):
     try:
         result = subprocess.run([executable] + args[1:], capture_output=True, text=True,
                                 errors='replace', timeout=timeout, check=False,
-                                env={'PATH': os.defpath, 'LC_ALL': 'C'} if clean_env else None)
+                                env={'PATH': '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C'} if clean_env else None)
         if result.returncode:
             return {'status': 'sin_acceso_o_error', 'data': '', 'exit_code': result.returncode}
         output = result.stdout + (result.stderr if include_stderr else '')

@@ -5,3 +5,5 @@ Type=oneshot
 ExecStart=/usr/local/sbin/colegio-respaldar
 Nice=10
 IOSchedulingClass=idle
+CPUQuota=25%
+MemoryMax=256M
