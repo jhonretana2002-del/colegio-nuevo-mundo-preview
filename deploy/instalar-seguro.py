@@ -98,6 +98,8 @@ def gate(report, resolved, local):
     if report['sistema']['distribucion'].get('ID')!='ubuntu' or report['sistema']['distribucion'].get('VERSION_ID')!='22.04':
         reasons.append('Esta primera entrega se ha acotado a Ubuntu 22.04.')
     if not deep.get('systemd_presente') or deep['nginx_validacion']['status']!='ok': reasons.append('systemd/Nginx sin validación correcta.')
+    if not any(x.get('unidad')=='nginx.service' and x.get('estado')=='active' for x in report.get('servicios',{}).get('items',[])):
+        reasons.append('Nginx debe estar ya activo; no se arrancará un servidor web compartido automáticamente.')
     if network['ufw']['status']!='ok' or network['ufw']['activo'] is not True: reasons.append('Las reglas activas de UFW no quedaron verificadas.')
     if network['pterodactyl_asignaciones']['status']!='ok': reasons.append('No se pudieron confirmar todas las reservas de Pterodactyl.')
     if not network['candidatos_loopback_14874_14900']: reasons.append('No hay un puerto interno candidato confirmado.')

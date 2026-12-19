@@ -12,6 +12,7 @@ installer=importlib.util.module_from_spec(spec);spec.loader.exec_module(installe
 
 def fixture():
     return {'sistema':{'distribucion':{'ID':'ubuntu','VERSION_ID':'22.04'}},
+            'servicios':{'items':[{'unidad':'nginx.service','estado':'active'}]},
             'diagnostico_profundo':{'systemd_presente':True,'nginx_validacion':{'status':'ok'},
               'medicion':{'memoria_disponible_minima_bytes':10*1024**3,'cpu_media_porcentaje':25},
               'almacenamiento_por_ruta':[{'ruta':'/opt','status':'ok','disponible_para_usuario_bytes':10*1024**3}]},

@@ -4,7 +4,7 @@ Esta entrega prepara **colegionuevomundo.com** en Ubuntu 22.04, reutilizando Ngi
 
 ## Un comando en Termius
 
-Se publica una entrega `colegio-installer-v1.0.0-rc2` únicamente cuando las pruebas pasan. El comando que se entregue al propietario debe descargar `deploy/iniciar.sh` desde el SHA completo revisado y pasar ese nombre de entrega, no una rama variable.
+Se publica una entrega `colegio-installer-v1.0.0-rc3` únicamente cuando las pruebas pasan. El comando que se entregue al propietario debe descargar `deploy/iniciar.sh` desde el SHA completo revisado y pasar ese nombre de entrega, no una rama variable.
 
 El lanzador descarga el paquete preparado y su comprobante desde la entrega GitHub por HTTPS, verifica integridad y extrae rutas permitidas. No construye la web en el dedicado. Los archivos de descarga quedan en una carpeta privada `/var/tmp/cnm-paquete-*`.
 
